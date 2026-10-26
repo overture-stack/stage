@@ -1,0 +1,37 @@
+# Migration guide
+
+## Upgrading from 1.1
+
+These changes apply to deployments with `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`. Deployments using EGO, or no identity provider, are unaffected.
+
+### Keycloak sign-in requires its secrets {#keycloak-secrets}
+
+**What changed:** with Keycloak sign-in, Stage refuses to start unless `KEYCLOAK_CLIENT_SECRET` is set and `SESSION_ENCRYPTION_SECRET` is set to at least 32 characters. Neither has a built-in default.
+
+**How to tell you are affected:** Stage stops at startup with an error beginning "Stage cannot start with Keycloak sign-in", naming each missing or short secret.
+
+**What to do:** set `KEYCLOAK_CLIENT_SECRET` to the secret Keycloak generated for Stage's client, and `SESSION_ENCRYPTION_SECRET` to a random value of at least 32 characters, for example from `openssl rand -base64 48`. Changing the session secret signs everyone out of Stage. Each secret's requirements and the cost of changing it: [Secrets](./secrets.md).
+
+### API tokens are not issued in Keycloak deployments {#keycloak-api-tokens}
+
+**What changed:** Keycloak is used for identity only. Stage no longer requests permissions from Keycloak at sign-in, and the session sent to the browser carries no tokens or scopes. The API-token page therefore offers no scopes in Keycloak deployments, and `NEXT_PUBLIC_KEYCLOAK_PERMISSION_AUDIENCE` has no effect on sign-in.
+
+**How to tell you are affected:** the API-token page shows that you do not have permissions to generate an API token.
+
+**What to do:** nothing in Stage's configuration restores it. API tokens for Keycloak deployments return with Overture's access-control service, Usher. Deployments that issue API tokens through Stage should stay on EGO, or on Stage 1.1, until then.
+
+### Signed-in sessions end after 30 minutes idle {#session-idle-limit}
+
+**What changed:** a signed-in session ends after 30 minutes without activity, matching Keycloak's default session idle limit; it was one hour. Stage also renews Keycloak tokens on the server while the session is in use, and ends the session when Keycloak no longer accepts it.
+
+**How to tell you are affected:** people are signed out after 30 idle minutes. On a page that needs sign-in, they return to the sign-in page with a notice that their session expired.
+
+**What to do:** set `SESSION_IDLE_TIMEOUT_SECONDS` to match your Keycloak realm's SSO session idle limit, if it differs from 30 minutes.
+
+### Keycloak sign-in runs one copy of Stage {#single-replica}
+
+**What changed:** Stage renews Keycloak tokens on the server, and separate copies of Stage do not share their renewals. Where the realm rotates refresh tokens (Keycloak's Revoke Refresh Token), two copies renewing one session end it, so a deployment signing in through Keycloak runs a single replica. Running more needs a gateway that pins each session to one copy, or renewals coordinated through a store the copies share: [Run one copy of Stage](./deployment.md#single-replica).
+
+**How to tell you are affected:** your deployment runs more than one replica of Stage, or scales it automatically. People are signed out unexpectedly while using the portal.
+
+**What to do:** run one replica, and turn off automatic scaling for Stage, unless your gateway pins each session to one copy as [Run one copy of Stage](./deployment.md#single-replica) describes.
