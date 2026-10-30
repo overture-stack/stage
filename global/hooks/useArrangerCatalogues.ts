@@ -27,8 +27,14 @@ import {
 	ArrangerIntrospectionResponse,
 	resolveArrangerCatalogue,
 } from '@/components/utils/resolveArrangerCatalogue';
+import { signOut } from 'next-auth/react';
+
 import { getConfig } from '@/global/config';
-import { INTERNAL_API_PROXY } from '@/global/utils/constants';
+import { LOGIN_PATH } from '@/global/utils/constants';
+import { classifyProxyFailure } from '@/global/utils/explorerAccess';
+import getInternalLink from '@/global/utils/getInternalLink';
+
+import useArrangerProxyPath from './useArrangerProxyPath';
 
 /** One catalogue Stage can offer, with enough detail to label it in a menu. */
 export type ArrangerCatalogueOption = {
@@ -56,13 +62,18 @@ export const useArrangerCatalogues = (): UseArrangerCataloguesResult => {
 	const [hasError, setHasError] = useState<boolean>(false);
 	const [isLoading, setIsLoading] = useState<boolean>(true);
 
+	const proxyPath = useArrangerProxyPath();
+
 	useEffect(() => {
+		if (!proxyPath) {
+			return;
+		}
 		const allowedCatalogueIdentifiers = NEXT_PUBLIC_ARRANGER_CATALOGUES.split(',')
 			.map((value) => value.trim())
 			.filter((value) => value);
 
 		ajax
-			.get(urlJoin(INTERNAL_API_PROXY.ARRANGER, 'introspection'))
+			.get(urlJoin(proxyPath, 'introspection'))
 			.then((response) => {
 				const introspection: ArrangerIntrospectionResponse = response.data;
 				const resolution = resolveArrangerCatalogue(introspection, allowedCatalogueIdentifiers);
@@ -84,12 +95,20 @@ export const useArrangerCatalogues = (): UseArrangerCataloguesResult => {
 			})
 			.catch((err) => {
 				console.warn(err);
+				const problem = classifyProxyFailure(
+					err?.response?.status,
+					(name) => err?.response?.headers?.[name],
+					err?.response?.data,
+				);
+				if (problem === 'session-ended') {
+					signOut({ callbackUrl: `${getInternalLink({ path: LOGIN_PATH })}?session_expired=true` });
+				}
 				setHasError(true);
 			})
 			.finally(() => {
 				setIsLoading(false);
 			});
-	}, [NEXT_PUBLIC_ARRANGER_CATALOGUES]);
+	}, [NEXT_PUBLIC_ARRANGER_CATALOGUES, proxyPath]);
 
 	return { catalogues, hasError, isLoading };
 };

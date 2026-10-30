@@ -19,17 +19,30 @@
  *
  */
 
-import React, { createContext, useEffect, useState } from 'react';
+import React, { createContext, Dispatch, SetStateAction, useEffect, useState } from 'react';
+import { signOut } from 'next-auth/react';
+import { useRouter } from 'next/router';
 
+import { LOGIN_PATH } from '../utils/constants';
+import { AccessProblem } from '../utils/explorerAccess';
+import getInternalLink from '../utils/getInternalLink';
 import { userFromSession } from '../utils/sessionState';
 import { UserWithId } from '../../global/types';
 import { getConfig } from '../config';
 
 type T_AuthContext = {
+	/**
+	 * What a protected request on the current page learned about the person's access. Cleared when the person or the
+	 * page changes, so each page re-learns it from its own requests and nothing observed earlier goes stale.
+	 */
+	accessProblem?: AccessProblem;
+	/** Records what a protected request learned about the person's access, for every page to read. */
+	reportAccessProblem: Dispatch<SetStateAction<AccessProblem | undefined>>;
 	user?: UserWithId;
 };
 
 const AuthContext = createContext<T_AuthContext>({
+	reportAccessProblem: () => undefined,
 	user: undefined,
 });
 
@@ -46,12 +59,29 @@ export const AuthProvider = ({
 }) => {
 	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
 	const [user, setUser] = useState<UserWithId>();
+	const [accessProblem, reportAccessProblem] = useState<AccessProblem>();
 
 	useEffect(() => {
 		setUser(userFromSession(NEXT_PUBLIC_AUTH_PROVIDER, session));
 	}, [NEXT_PUBLIC_AUTH_PROVIDER, session]);
 
+	// Access learned for one person never applies to the next, and access learned on one page is not assumed on
+	// another, which may make no protected request at all.
+	const personKey = user?.id ?? 'signed-out';
+	const { pathname } = useRouter();
+	useEffect(() => {
+		reportAccessProblem(undefined);
+	}, [pathname, personKey]);
+
+	useEffect(() => {
+		if (accessProblem === 'session-ended') {
+			signOut({ callbackUrl: `${getInternalLink({ path: LOGIN_PATH })}?session_expired=true` });
+		}
+	}, [accessProblem]);
+
 	const authData = {
+		accessProblem,
+		reportAccessProblem,
 		user,
 	};
 

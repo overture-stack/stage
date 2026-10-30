@@ -17,7 +17,10 @@ export type ProxyAuthorization =
 	| { status: 'refused' }
 	| { status: 'unavailable' };
 
-const bearer = (accessToken: string): ProxyAuthorization => ({ authorization: `Bearer ${accessToken}`, status: 'forward' });
+const bearer = (accessToken: string): ProxyAuthorization => ({
+	authorization: `Bearer ${accessToken}`, // the person's own credential, sent upstream as the Authorization header
+	status: 'forward', // the upstream, not Stage, decides what this token may see
+});
 
 const keycloakForwardedRequests = new WeakSet<object>();
 
@@ -35,10 +38,7 @@ const keycloakAuthorization = (req: NextApiRequest): ProxyAuthorization => {
  * session is forwarded only with its current access token, never as anonymous: an ended session, or one whose
  * token cannot be found, is refused. Requests without a session are forwarded without credentials.
  */
-export const getProxyAuthorization = async (
-	req: NextApiRequest,
-	res: NextApiResponse,
-): Promise<ProxyAuthorization> => {
+export const getProxyAuthorization = async (req: NextApiRequest, res: NextApiResponse): Promise<ProxyAuthorization> => {
 	const session: any = await getServerSession(req, res, getAuthOptions(req));
 	if (session?.error === SESSION_ENDED) {
 		return { status: 'refused' };
@@ -58,8 +58,8 @@ const describeError = (error: unknown): string =>
 	typeof (error as { code?: unknown })?.code === 'string'
 		? (error as { code: string }).code
 		: error instanceof Error
-		? error.message
-		: String(error);
+			? error.message
+			: String(error);
 
 /**
  * Ends the page's response after a proxy failure: a fixed 502 when nothing has been sent yet, otherwise the
@@ -87,7 +87,8 @@ export const answerSessionEnded = (res: NextApiResponse): void => {
 
 // Connection-level headers belong to the hop between the proxy and the upstream. Cookies and authentication
 // challenges are withheld because Stage's own session is the page's credential: an upstream cookie could replace
-// it, and a challenge could make the browser prompt for a password on Stage's origin.
+// it, and a challenge could make the browser prompt for a password on Stage's origin. Cross-origin policy is
+// Stage's own to set, so an upstream's Access-Control-* headers are withheld too.
 const WITHHELD_HEADERS = [
 	'connection',
 	'keep-alive',
@@ -109,7 +110,10 @@ const relayableHeaders = (headers: IncomingHttpHeaders): Array<[string, string |
 		.filter((name) => name.length > 0);
 	const withheld = new Set([...WITHHELD_HEADERS, ...namedByConnection]);
 	return Object.entries(headers).filter(
-		(entry): entry is [string, string | string[]] => entry[1] !== undefined && !withheld.has(entry[0].toLowerCase()),
+		(entry): entry is [string, string | string[]] =>
+			entry[1] !== undefined && // a header with no value has nothing to relay, and setHeader rejects undefined
+			!withheld.has(entry[0].toLowerCase()) && // listed above, or named by the upstream's own Connection header
+			!entry[0].toLowerCase().startsWith('access-control-'), // cross-origin policy is Stage's own to set
 	);
 };
 

@@ -19,17 +19,24 @@
  *
  */
 
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { css, useTheme } from '@emotion/react';
 import { ArrangerDataProvider } from '@overture-stack/arranger-components';
+import { signOut, useSession } from 'next-auth/react';
+
+import Button from '@/components/Button';
 
 import ErrorNotification from '@/components/ErrorNotification';
 import Loader from '@/components/Loader';
 import PageLayout from '@/components/PageLayout';
 import createArrangerFetcher from '@/components/utils/arrangerFetcher';
+import { selectedCatalogueOf } from '@/components/utils/resolveArrangerCatalogue';
+import useArrangerProxyPath from '@/global/hooks/useArrangerProxyPath';
 import useArrangerCatalogues from '@/global/hooks/useArrangerCatalogues';
 import useUrlParamState from '@/global/hooks/useUrlParamsState';
 import { getConfig } from '@/global/config';
+import useAuthContext from '@/global/hooks/useAuthContext';
+import { explorerSubject, isAccessDenied } from '@/global/utils/explorerAccess';
 import { RepoFiltersType } from './sqonTypes';
 
 import getConfigError from './getConfigError';
@@ -67,12 +74,55 @@ const RepositoryPage = () => {
 	// A URL-named catalogue wins if it's actually offered (reached via the navbar dropdown, or a
 	// shared link); otherwise default to the first one, there's no neutral "pick one" landing
 	// state here, selection happens from the navbar, not this page.
-	const selectedCatalogue = catalogues.find(({ catalogueId }) => catalogueId === urlCatalogue) ?? catalogues[0];
+	const selectedCatalogue = selectedCatalogueOf(catalogues, urlCatalogue);
 
+	const proxyPath = useArrangerProxyPath();
+	const { data: session, status } = useSession();
+	const subject = explorerSubject(session, status);
+	const { accessProblem, reportAccessProblem } = useAuthContext();
+	const [isLimited, setIsLimited] = useState(false);
+	const [attempt, setAttempt] = useState(0);
+
+	useEffect(() => {
+		setIsLimited(false);
+	}, [subject]);
+
+	const selectedCatalogueId = selectedCatalogue?.catalogueId;
+	// Keyed to the person as well as the route, so nothing fetched for one person is ever served to another.
 	const arrangerFetcher = useMemo(
-		() => (selectedCatalogue ? createArrangerFetcher({ catalogue: selectedCatalogue.catalogueId }) : undefined),
-		[selectedCatalogue],
+		() =>
+			selectedCatalogueId && proxyPath && subject
+				? createArrangerFetcher({
+						catalogue: selectedCatalogueId,
+						onAccessProblem: reportAccessProblem,
+						onAnswer: () => setIsRetrying(false),
+						onLimitedResults: (isLimitedNow: boolean) => {
+							setIsLimited(isLimitedNow);
+							reportAccessProblem((problem) =>
+								problem === 'identity-unavailable' || problem === 'unconfirmed' ? undefined : problem,
+							);
+						},
+						proxyPath,
+				  })
+				: undefined,
+		[attempt, proxyPath, selectedCatalogueId, subject],
 	);
+
+	const [isSigningOut, setIsSigningOut] = useState(false);
+	// Signing out can wait on Keycloak's logout for up to its timeout, so the button says it is working.
+	const continueSignedOut = () => {
+		setIsSigningOut(true);
+		signOut({ callbackUrl: window.location.href });
+	};
+
+	// Try again keeps the refusal on screen while the explorer loads hidden behind it, until an answer arrives.
+	const [isRetrying, setIsRetrying] = useState(false);
+	const isRefusalShown = isAccessDenied(accessProblem) || isRetrying;
+	const tryAgain = () => {
+		setIsRetrying(true);
+		reportAccessProblem(undefined);
+		setAttempt((count) => count + 1);
+	};
 
 	const ConfigError = getConfigError({ hasConfig: !hasError });
 
@@ -102,23 +152,73 @@ const RepositoryPage = () => {
 				>
 					{ConfigError}
 				</ErrorNotification>
-			) : selectedCatalogue ? (
-				<ArrangerDataProvider
-					apiUrl={NEXT_PUBLIC_ARRANGER_API}
-					catalogue={selectedCatalogue.catalogueId}
-					customFetcher={arrangerFetcher}
-					documentType={selectedCatalogue.documentType}
-					key={selectedCatalogue.catalogueId}
-					theme={{
-						colors: {
-							common: {
-								black: theme.colors.black,
-							},
-						},
-					}}
-				>
-					<PageContent />
-				</ArrangerDataProvider>
+			) : selectedCatalogue && arrangerFetcher ? (
+				<>
+					{isRefusalShown && (
+						<ErrorNotification
+							title="No access"
+							size="lg"
+							css={css`
+								flex-direction: column;
+								justify-content: center;
+								align-items: center;
+							`}
+						>
+							<div>
+								You don't have access to these results.
+								{accessProblem === 'refused' && ' You can log out to browse the data available to everyone.'}
+							</div>
+							<div
+								css={css`
+									margin-top: 1rem;
+								`}
+							>
+								<Button disabled={isRetrying} onClick={tryAgain}>
+									{isRetrying ? 'Checking…' : 'Try again'}
+								</Button>
+							</div>
+						</ErrorNotification>
+					)}
+					{/* While refused, nothing loads; while retrying, the explorer loads hidden until it answers. */}
+					{(!isRefusalShown || isRetrying) && (
+						<div
+							css={css`
+								display: ${isRefusalShown ? 'none' : 'contents'};
+							`}
+						>
+							{accessProblem === 'unconfirmed' && (
+								<ErrorNotification size="sm">Results can't be confirmed right now. Try again shortly.</ErrorNotification>
+							)}
+							{accessProblem === 'identity-unavailable' && (
+								<ErrorNotification title="Sign-in service unavailable" size="md">
+									Your results can't be loaded while the sign-in service is unavailable.{' '}
+									<Button disabled={isSigningOut} onClick={continueSignedOut}>
+										{isSigningOut ? 'Signing out…' : 'Continue signed out'}
+									</Button>
+								</ErrorNotification>
+							)}
+							{isLimited && (
+								<ErrorNotification size="sm">Results are limited while access checks are unavailable.</ErrorNotification>
+							)}
+							<ArrangerDataProvider
+								apiUrl={NEXT_PUBLIC_ARRANGER_API}
+								catalogue={selectedCatalogue.catalogueId}
+								customFetcher={arrangerFetcher}
+								documentType={selectedCatalogue.documentType}
+								key={`${selectedCatalogue.catalogueId}:${subject}:${attempt}`}
+								theme={{
+									colors: {
+										common: {
+											black: theme.colors.black,
+										},
+									},
+								}}
+							>
+								<PageContent />
+							</ArrangerDataProvider>
+						</div>
+					)}
+				</>
 			) : null}
 		</PageLayout>
 	);

@@ -27,6 +27,7 @@ import { useRouter } from 'next/router';
 import defaultTheme from './theme';
 import { ChevronDown } from './theme/icons';
 import { InternalLink as Link } from './Link';
+import { selectedCatalogueOf } from '@/components/utils/resolveArrangerCatalogue';
 import useArrangerCatalogues from '@/global/hooks/useArrangerCatalogues';
 import { EXPLORER_PATH } from '../global/utils/constants';
 
@@ -66,6 +67,8 @@ const ExplorerNavItem = () => {
 	const theme: typeof defaultTheme = useTheme();
 
 	const isOnExplorer = router.pathname === EXPLORER_PATH;
+	const requestedCatalogueId = typeof router.query.catalogue === 'string' ? router.query.catalogue : null;
+	const shownCatalogueId = isOnExplorer ? selectedCatalogueOf(catalogues, requestedCatalogueId)?.catalogueId : undefined;
 	const activeLinkStyle = `
     background-color: ${theme.colors.grey_2};
     color: ${theme.colors.accent2_dark};
@@ -159,7 +162,12 @@ const ExplorerNavItem = () => {
 					{catalogues.map(({ catalogueId, description }) => (
 						<li key={catalogueId}>
 							<Link path={`${EXPLORER_PATH}?catalogue=${catalogueId}`}>
-								<StyledListLink>{description ?? catalogueId}</StyledListLink>
+								<StyledListLink
+									aria-current={catalogueId === shownCatalogueId ? 'page' : undefined}
+									css={catalogueId === shownCatalogueId ? css(activeLinkStyle) : undefined}
+								>
+									{description ?? catalogueId}
+								</StyledListLink>
 							</Link>
 						</li>
 					))}

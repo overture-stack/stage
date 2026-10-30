@@ -34,6 +34,8 @@ const { NEXT_PUBLIC_ARRANGER_API } = getConfig();
 export const config = {
 	api: {
 		bodyParser: false,
+		// http-proxy writes the response after the handler returns.
+		externalResolver: true,
 	},
 };
 

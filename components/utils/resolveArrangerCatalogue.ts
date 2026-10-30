@@ -76,3 +76,13 @@ export const resolveArrangerCatalogue = (
 		? { status: 'none' }
 		: { status: 'ambiguous', catalogueIds: matchingCatalogueIds };
 };
+
+/**
+ * The catalogue the explorer shows: the one the URL names, if it is offered, otherwise the first one offered.
+ * The navbar highlights the same one, so both use this.
+ */
+export const selectedCatalogueOf = <Catalogue extends { catalogueId: string }>(
+	catalogues: Catalogue[],
+	requestedCatalogueId: string | null | undefined,
+): Catalogue | undefined =>
+	catalogues.find(({ catalogueId }) => catalogueId === requestedCatalogueId) ?? catalogues[0];

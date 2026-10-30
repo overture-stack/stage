@@ -1,4 +1,4 @@
-import { resolveArrangerCatalogue } from './resolveArrangerCatalogue';
+import { resolveArrangerCatalogue, selectedCatalogueOf } from './resolveArrangerCatalogue';
 
 describe('resolveArrangerCatalogue', () => {
 	it('resolves the single available catalogue', () => {
@@ -87,3 +87,24 @@ describe('resolveArrangerCatalogue', () => {
 		});
 	});
 });
+
+describe('selectedCatalogueOf', () => {
+	const catalogues = [{ catalogueId: 'donor' }, { catalogueId: 'mutation' }];
+
+	it('is the catalogue the URL names, when it is offered', () => {
+		expect(selectedCatalogueOf(catalogues, 'mutation')).toEqual({ catalogueId: 'mutation' });
+	});
+
+	it('is the first catalogue when the URL names none', () => {
+		expect(selectedCatalogueOf(catalogues, null)).toEqual({ catalogueId: 'donor' });
+	});
+
+	it('is the first catalogue when the URL names one that is not offered', () => {
+		expect(selectedCatalogueOf(catalogues, 'expression')).toEqual({ catalogueId: 'donor' });
+	});
+
+	it('is nothing when no catalogue is offered', () => {
+		expect(selectedCatalogueOf([], 'donor')).toBeUndefined();
+	});
+});
+

@@ -20,12 +20,15 @@
  */
 
 import { useMemo } from 'react';
+import useArrangerProxyPath from '@/global/hooks/useArrangerProxyPath';
+import { INTERNAL_API_PROXY } from '@/global/utils/constants';
 import { css, useTheme } from '@emotion/react';
 import {
 	Pagination,
 	Table,
 	TableContextProvider,
 	useArrangerTheme,
+	useArrangerData,
 	Toolbar,
 } from '@overture-stack/arranger-components';
 import { CustomExporterInput } from '@overture-stack/arranger-components/dist/Table/DownloadButton/types';
@@ -36,14 +39,15 @@ import { getConfig } from '@/global/config';
 import StyledLink from '@/components/Link';
 import { DMSThemeInterface } from '@/components/theme';
 import { Download } from '@/components/theme/icons';
-import { INTERNAL_API_PROXY } from '@/global/utils/constants';
 
 const getTableConfigs = ({
 	apiHost,
+	catalogue,
 	customExporters,
 	theme,
 }: {
 	apiHost: string;
+	catalogue?: string;
 	customExporters?: CustomExporterInput;
 	theme: DMSThemeInterface;
 }): UseThemeContextProps => ({
@@ -66,7 +70,8 @@ const getTableConfigs = ({
 			},
 			DownloadButton: {
 				customExporters,
-				downloadUrl: urlJoin(apiHost, 'download'),
+				// Arranger serves downloads per catalogue, like its other endpoints.
+				downloadUrl: urlJoin(apiHost, catalogue ?? '', 'download'),
 				label: () => (
 					<>
 						<Download
@@ -182,7 +187,10 @@ const RepoTable = () => {
 		},
 	];
 
-	useArrangerTheme(getTableConfigs({ apiHost: INTERNAL_API_PROXY.ARRANGER, customExporters, theme }));
+	// The table only renders once a route is known; the protected route refuses an ended session if it is ever used.
+	const proxyPath = useArrangerProxyPath() ?? INTERNAL_API_PROXY.PROTECTED_ARRANGER;
+	const { catalogue } = useArrangerData({ callerName: 'RepoTable' });
+	useArrangerTheme(getTableConfigs({ apiHost: proxyPath, catalogue, customExporters, theme }));
 
 	return useMemo(
 		() => (

@@ -238,7 +238,7 @@ describe('relayProxyResponse', () => {
 		expect(await bodyOf(res)).toBe('{"id":1}');
 	});
 
-	it("relays none of the upstream's cookies, authentication challenges or connection-level headers", async () => {
+	it("relays none of the upstream's cookies, authentication challenges, cross-origin policy or connection-level headers", async () => {
 		mockedGetServerSession.mockResolvedValue(null);
 		const req = request();
 		const res = pageResponse();
@@ -257,6 +257,8 @@ describe('relayProxyResponse', () => {
 				'www-authenticate': 'Basic realm="upstream"',
 				'x-hop': 'only-for-this-connection',
 				'x-stage-session': 'ended',
+				'access-control-allow-credentials': 'true',
+				'access-control-allow-origin': '*',
 			}),
 			req,
 			res,

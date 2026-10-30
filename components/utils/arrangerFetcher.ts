@@ -22,17 +22,48 @@
 import urlJoin from 'url-join';
 import ajax from './ajax';
 import { INTERNAL_API_PROXY } from '@/global/utils/constants';
+import { AccessProblem, classifyProxyFailure, isFinalAccessProblem } from '@/global/utils/explorerAccess';
 
+/**
+ * Creates the explorer's Arranger fetcher for one catalogue, proxy route and person. Once Arranger refuses the person,
+ * or the session has ended, the fetcher sends nothing more: a 401 reaches the page only after the proxy's forced
+ * renewal, so it is final for that access token, and retrying would only repeat it.
+ */
 const createArrangerFetcher = ({
 	catalogue,
 	defaultHeaders = {},
+	onAccessProblem = () => undefined,
+	onAnswer = () => undefined,
 	onError = (err: any) => Promise.reject(err),
+	onLimitedResults = () => undefined,
+	proxyPath = INTERNAL_API_PROXY.ARRANGER,
 }: {
 	catalogue?: string;
 	defaultHeaders?: Record<string, string>;
+	onAccessProblem?: (problem: AccessProblem) => void;
+	/** Called when any request settles, successfully or not. */
+	onAnswer?: () => void;
 	onError?: (err: any) => any;
+	onLimitedResults?: (isLimited: boolean) => void;
+	proxyPath?: string;
 } = {}) => {
 	const cache = new Map();
+	const stopped: { problem?: AccessProblem } = {};
+
+	const handleFailure = (err: any) => {
+		const problem = classifyProxyFailure(
+			err?.response?.status,
+			(name) => err?.response?.headers?.[name],
+			err?.response?.data,
+		);
+		if (problem !== 'other') {
+			stopped.problem = stopped.problem ?? (isFinalAccessProblem(problem) ? problem : undefined);
+			onAccessProblem(problem);
+		}
+		// After the problem is reported, so a page never sees the request settled without its outcome.
+		onAnswer();
+		return onError(err);
+	};
 
 	return async (args: {
 		body?: Record<string, unknown> | string | null;
@@ -44,12 +75,15 @@ const createArrangerFetcher = ({
 
 		if (cache.has(key)) return cache.get(key);
 		// TODO: max cache size
+		if (stopped.problem) {
+			return Promise.reject(new Error(`Arranger request not sent: ${stopped.problem}`));
+		}
 
 		const { body = {}, endpoint = '/graphql', endpointTag = '', headers = {} } = args;
 		// The request's destination comes from this app's own config alone, never from whatever
 		// `url` DataProvider happens to call this with: the browser must go through this app's own
 		// proxy, never the real Arranger host directly.
-		const uri = urlJoin(INTERNAL_API_PROXY.ARRANGER, catalogue ?? '', endpoint, endpointTag);
+		const uri = urlJoin(proxyPath, catalogue ?? '', endpoint, endpointTag);
 		const response = await ajax
 			.post(uri, body, {
 				headers: {
@@ -58,12 +92,12 @@ const createArrangerFetcher = ({
 					...headers,
 				},
 			})
-			.then((response: { data: any }) => {
+			.then((response: { data: any; headers?: Record<string, string> }) => {
+				onLimitedResults(response.headers?.['usher-suspended'] === 'true');
+				onAnswer();
 				return response.data;
 			})
-			.catch((err: { response: any }) => {
-				return onError(err);
-			});
+			.catch(handleFailure);
 
 		cache.set(key, response);
 

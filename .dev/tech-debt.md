@@ -11,6 +11,11 @@ context: Stage renews Keycloak tokens on the server, one renewal at a time per r
 fix: remove EGO (roadmap). That removes the secret, its built-in default in `global/config.ts`, and the EGO session check that uses it. Requiring the secret before then first needs that session check moved to the server, which is the same work. Until then, EGO deployments keep their current setting.
 standalone: yes
 
+### Every page knows the person's access, not only pages that make a protected request
+fix: once Usher offers an endpoint answering what the signed-in person may reach, have the app read it on each page load, through the protected proxy, and keep the result in `AuthProvider` (`global/hooks/useAuthContext.tsx`) beside the user. Then every page, the profile included, shows a refused person the same state the explorer does, and the navbar shows Log out on every page. Test: a refused person loading any page sees Log out in the navbar without visiting the explorer.
+standalone: no; it needs Usher's profile endpoint
+context: today the access state is learned from the explorer's own Arranger requests and lasts only for the page that learned it, so it never goes stale. A page making no protected request, such as the profile, cannot know the person is refused and shows the normal user menu.
+
 ### The protected proxy forwards only the Keycloak calls a page needs, and API-key creation waits for the API-key work
 fix: remove the Keycloak token-endpoint route (`INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_TOKEN_ENDPOINT`) and the API-token page's Keycloak permission branch, since Keycloak is the identity provider only and nothing asks it for permissions. Refuse `POST` on the Keycloak API-key route while keeping listing and revoking, so existing keys stay revocable, and show key creation as unavailable in Keycloak deployments rather than as a control that fails. Key creation returns with the API-key work, through a server route scoped to what the page needs and behind a fresh sign-in check, since a key outlives the session that created it. Test: the proxy answers the token-endpoint path with 404 and a `POST` to the API-key route with 405, and still forwards listing and revoking. Severity: before Keycloak sign-in is enabled in any environment beyond dev.
 standalone: yes

@@ -21,6 +21,9 @@ September 2026, nothing implemented yet:
 - **Add an access-management surface, consumed rather than built.** Usher ships this as a reusable
   UI package and Stage takes it as a dependency. Stage's requirements of that package, the reference
   implementation it is modelled on, and what is settled versus open: `.dev/docs/usher/access-management-ui.md`.
+- **Search as the signed-in person.** The explorer sends a signed-in person's Arranger calls with their
+  access token, so an ushered Arranger answers with what they may reach. Plan:
+  `.dev/docs/atlas/roadmap/explorer-identity.md`.
 - **A fifth piece the developer expects to surface later**, not yet named.
 
 The API-token surface on `/user` is the nearest existing thing and is not being replaced: it already

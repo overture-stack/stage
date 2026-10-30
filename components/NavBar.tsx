@@ -25,15 +25,19 @@ import { useRouter } from 'next/router';
 
 import ExplorerNavItem from './ExplorerNavItem';
 import UserDropdown from './UserDropdown';
+import { signOut } from 'next-auth/react';
 import defaultTheme from './theme';
 import { OvertureLogo } from './theme/icons';
 import useAuthContext from '../global/hooks/useAuthContext';
+import { isAccessDenied } from '../global/utils/explorerAccess';
 import { StyledLinkAsButton, InternalLink as Link } from './Link';
 import { EXPLORER_PATH, LOGIN_PATH, USER_PATH } from '../global/utils/constants';
 import { getConfig } from '../global/config';
 
 const NavBar: React.ComponentType = () => {
-	const { user } = useAuthContext();
+	const { accessProblem, user } = useAuthContext();
+	// A person refused access has nothing to see in their profile, so the menu offers only Log out.
+	const isSignOutOnly = isAccessDenied(accessProblem);
 	const router = useRouter();
 	const theme: typeof defaultTheme = useTheme();
 
@@ -127,7 +131,28 @@ const NavBar: React.ComponentType = () => {
 				</div>
 
 				{NEXT_PUBLIC_AUTH_PROVIDER &&
-					(user ? (
+					(user && isSignOutOnly ? (
+						<div
+							css={css`
+								width: 145px;
+								display: flex;
+								align-items: center;
+								justify-content: center;
+							`}
+						>
+							<StyledLinkAsButton
+								as="button"
+								onClick={() => signOut()}
+								css={(theme) => css`
+									${theme.typography.button};
+									line-height: 20px;
+									white-space: nowrap;
+								`}
+							>
+								Log out
+							</StyledLinkAsButton>
+						</div>
+					) : user ? (
 						<div
 							css={(theme) => css`
 								width: 195px;
