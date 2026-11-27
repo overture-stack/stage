@@ -1,4 +1,4 @@
-import { EGO_API_KEY_ENDPOINT, EGO_SCOPES_ENDPOINT, INTERNAL_API_PROXY, KEYCLOAK_API_KEY_ENDPOINT } from './constants';
+import { INTERNAL_API_PROXY, KEYCLOAK_API_KEY_ENDPOINT } from './constants';
 
 /**
  * How the protected proxy handles requests under one path prefix. `resend` is `safe` only where sending a request
@@ -18,8 +18,6 @@ export type ProxyRoute = {
  */
 export const buildProxyRoutes = ({ arrangerApi }: { arrangerApi: string }): ProxyRoute[] => [
 	{ prefix: INTERNAL_API_PROXY.PROTECTED_ARRANGER, resend: 'safe', target: arrangerApi },
-	{ prefix: INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT, resend: 'never', target: EGO_API_KEY_ENDPOINT },
-	{ prefix: INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT, resend: 'never', target: EGO_SCOPES_ENDPOINT },
 	{
 		methods: ['DELETE', 'GET'],
 		prefix: INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT,

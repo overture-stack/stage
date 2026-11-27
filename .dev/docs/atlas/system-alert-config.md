@@ -61,11 +61,9 @@ Three consequences:
 | `pages/api/protected/[...proxy].ts:19` | Arranger API target |
 | `pages/api/auth/[...nextauth].ts:15-21` | Keycloak client secret, session encryption secret |
 | `global/utils/keycloakUtils.ts:4-10` | Keycloak client secret |
-| `global/utils/crypt.ts:4` | access-token encryption secret |
 | `global/utils/constants.ts:26` | Keycloak issuer and token URLs |
-| `global/utils/egoTokenUtils.ts:29` | EGO public key |
 
-**This is current implementation, not a durable requirement.** It is what Stage does today and intends to change, so nothing should be designed around it. The three entries holding a secret are the sharper cases, since a rotated secret does not take effect until the process restarts.
+**This is current implementation, not a durable requirement.** It is what Stage does today and intends to change, so nothing should be designed around it. The entries holding a secret are the sharper cases, since a rotated secret does not take effect until the process restarts.
 
 Parse and validate at the boundary, pass the validated list inward, and let the resolver read it from injected state. That satisfies the constraint and makes the fixture test above trivial rather than an exercise in module mocking.
 

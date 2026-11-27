@@ -2,7 +2,23 @@
 
 ## Upgrading from 1.1
 
-These changes apply to deployments with `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`. Deployments using EGO, or no identity provider, are unaffected.
+These changes apply to deployments that sign in, through EGO or Keycloak. Deployments with no identity provider are unaffected.
+
+### EGO sign-in is removed {#ego-removed}
+
+**What changed:** Keycloak is the only sign-in Stage offers. `NEXT_PUBLIC_AUTH_PROVIDER` takes `keycloak`, or is left unset for a deployment without sign-in, and Stage refuses to start with any other value. These variables are no longer read: `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY`, `NEXT_PUBLIC_SSO_PROVIDERS` and `ACCESSTOKEN_ENCRYPTION_SECRET`. A session someone held through EGO before the upgrade ends, and they are asked to sign in again.
+
+**How to tell you are affected:** your deployment sets `NEXT_PUBLIC_AUTH_PROVIDER=ego`, or sets the EGO variables above without `NEXT_PUBLIC_AUTH_PROVIDER`, as releases before it existed did. With `ego` set, Stage stops at startup with an error beginning "Stage cannot start: NEXT_PUBLIC_AUTH_PROVIDER must be keycloak or unset".
+
+**What to do:** switch the deployment to Keycloak before taking this release:
+
+1. In your Keycloak realm, create a confidential OpenID Connect client for Stage with the standard flow, a redirect URI of `<your Stage address>/api/auth/callback/keycloak`, and an audience mapper naming each service Stage calls with the person's token, such as Arranger.
+2. Set `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`, `NEXT_PUBLIC_KEYCLOAK_HOST`, `NEXT_PUBLIC_KEYCLOAK_REALM` and `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`.
+3. Supply `KEYCLOAK_CLIENT_SECRET` and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters, as [Keycloak sign-in requires its secrets](#keycloak-secrets) describes.
+4. Set `NEXTAUTH_URL` so its origin is the one people open Stage at, as [NEXTAUTH_URL's origin must be the one people use](#public-origin) describes.
+5. Remove the EGO variables listed above.
+
+People sign in with their Keycloak accounts afterwards. API tokens issued through EGO are not carried over, and Keycloak deployments issue none until Usher's integration, as [API tokens are not issued in Keycloak deployments](#keycloak-api-tokens) describes.
 
 ### Keycloak sign-in requires its secrets {#keycloak-secrets}
 

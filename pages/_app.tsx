@@ -28,16 +28,11 @@ import { PageWithConfig } from '../global/utils/pages/types';
 import { useEffect } from 'react';
 import Router from 'next/router';
 import getInternalLink from '../global/utils/getInternalLink';
-import { isValidJwt } from '../global/utils/egoTokenUtils';
 import { getConfig } from '../global/config';
-import { decryptContent } from '@/global/utils/crypt';
 import { readPageSession } from '@/global/utils/readPageSession';
 import { sessionAction } from '@/global/utils/sessionState';
 
 const isSessionUsable = (authProvider: string, session: any): boolean => {
-	if (authProvider === AUTH_PROVIDER.EGO) {
-		return Boolean(session) && isValidJwt(decryptContent(session?.account?.accessToken));
-	}
 	if (authProvider === AUTH_PROVIDER.KEYCLOAK) {
 		return Boolean(session);
 	}

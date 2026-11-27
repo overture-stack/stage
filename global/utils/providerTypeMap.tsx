@@ -42,8 +42,6 @@ const providerMap: ProviderMap = {
 	[ProviderType.GITHUB]: { displayName: 'GitHub', path: 'github', icon: GitHubLogo },
 	[ProviderType.LINKEDIN]: { displayName: 'LinkedIn', path: 'linkedin', icon: LinkedInLogo },
 	[ProviderType.KEYCLOAK]: { displayName: 'Keycloak', path: 'keycloak', icon: KeycloakLogo },
-	// Facebook will be hidden until provider implementation is fixed in Ego https://github.com/overture-stack/ego/issues/555
-	// [ProviderType.FACEBOOK]: { displayName: 'Facebook', path: '', icon: FacebookLogo },
 };
 
 export default providerMap;

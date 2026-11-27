@@ -5,8 +5,6 @@ import { SESSION_ENDED } from './constants';
 import { endKeycloakSession, requestKeycloakTokens } from './keycloakUtils';
 
 jest.mock('axios');
-// The EGO helpers load jsonwebtoken, which cannot load on Node 25 and later; these tests do not use EGO tokens.
-jest.mock('@/global/utils/egoTokenUtils', () => ({ decodeToken: jest.fn(), extractUser: jest.fn() }));
 jest.mock('./keycloakUtils', () => ({
 	endKeycloakSession: jest.fn(),
 	requestKeycloakTokens: jest.fn(),
@@ -322,6 +320,26 @@ describe('session sent to the browser', () => {
 		});
 
 		expect(session.error).toBe(SESSION_ENDED);
+	});
+});
+
+describe('a session left by a sign-in provider Stage no longer offers', () => {
+	const egoToken = { account: { accessToken: 'ego-token', provider: 'ego' }, profile: { scope: [] }, sub: 'user-1' };
+
+	it('ends the session and keeps none of its tokens', async () => {
+		const token = await runJwt(request(), { token: egoToken });
+
+		expect(token.error).toBe(SESSION_ENDED);
+		expect(token.account).toEqual({ provider: 'ego' });
+	});
+
+	it('is sent to the browser marked as ended, so the page signs it out', async () => {
+		const token = await runJwt(request(), { token: egoToken });
+
+		const session = await runSession(request(), token);
+
+		expect(session.error).toBe(SESSION_ENDED);
+		expect(session).not.toHaveProperty('account');
 	});
 });
 

@@ -4,7 +4,7 @@ const {
 	PHASE_PRODUCTION_SERVER,
 } = require('next/constants');
 
-const { findAuthSecretProblems } = require('./authSecrets');
+const { findAuthProviderProblem, findAuthSecretProblems } = require('./authSecrets');
 
 const sessionSecretOfLength = (length) => 's'.repeat(length);
 
@@ -65,8 +65,26 @@ describe('findAuthSecretProblems', () => {
 	});
 
 	it('requires neither secret when Keycloak sign-in is not configured', () => {
-		expect(findAuthSecretProblems({ NEXT_PUBLIC_AUTH_PROVIDER: 'ego' })).toEqual([]);
+		expect(findAuthSecretProblems({ NEXT_PUBLIC_AUTH_PROVIDER: '' })).toEqual([]);
 		expect(findAuthSecretProblems({})).toEqual([]);
+	});
+});
+
+describe('findAuthProviderProblem', () => {
+	it('accepts Keycloak sign-in, in any letter case', () => {
+		expect(findAuthProviderProblem({ NEXT_PUBLIC_AUTH_PROVIDER: 'keycloak' })).toBeUndefined();
+		expect(findAuthProviderProblem({ NEXT_PUBLIC_AUTH_PROVIDER: 'Keycloak' })).toBeUndefined();
+	});
+
+	it('accepts no sign-in at all', () => {
+		expect(findAuthProviderProblem({})).toBeUndefined();
+		expect(findAuthProviderProblem({ NEXT_PUBLIC_AUTH_PROVIDER: '' })).toBeUndefined();
+	});
+
+	it('refuses any other provider, pointing at the migration guide', () => {
+		expect(findAuthProviderProblem({ NEXT_PUBLIC_AUTH_PROVIDER: 'ego' })).toMatch(
+			/NEXT_PUBLIC_AUTH_PROVIDER must be keycloak or unset.*docs\/migration\.md/,
+		);
 	});
 });
 
@@ -107,6 +125,12 @@ describe('Stage startup with Keycloak sign-in', () => {
 		Object.assign(process.env, keycloakSecrets);
 
 		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+	});
+
+	it('refuses to start with a sign-in provider other than Keycloak', () => {
+		process.env.NEXT_PUBLIC_AUTH_PROVIDER = 'ego';
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).toThrow(/NEXT_PUBLIC_AUTH_PROVIDER must be keycloak or unset/);
 	});
 
 	it('builds without the secrets, since images are built before secrets are injected', () => {

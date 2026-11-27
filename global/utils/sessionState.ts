@@ -28,7 +28,7 @@ export const sessionAction = ({
 	return isUsable || isPublicPage ? 'none' : 'redirect-to-login';
 };
 
-/** The signed-in person shown by the page, or nobody when there is no session or a Keycloak session has ended. */
+/** The signed-in person shown by the page, or nobody when sign-in is not configured, there is no session, or it has ended. */
 export const userFromSession = (authProvider: string, session: any): UserWithId | undefined => {
 	const isKeycloakSessionActive = Boolean(session?.account) && session?.error !== SESSION_ENDED;
 	if (authProvider === AUTH_PROVIDER.KEYCLOAK && isKeycloakSessionActive) {
@@ -41,13 +41,10 @@ export const userFromSession = (authProvider: string, session: any): UserWithId 
 			lastName: session.user?.lastName,
 			providerSubjectId: '',
 			providerType: ProviderType.KEYCLOAK,
-			scope: session.scopes,
+			scope: [],
 			status: UserStatus.APPROVED,
 			type: UserType.USER,
 		};
-	}
-	if (authProvider === AUTH_PROVIDER.EGO && session?.user) {
-		return { ...session.user, scope: session.scopes };
 	}
 	return undefined;
 };

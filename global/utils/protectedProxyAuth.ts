@@ -4,7 +4,6 @@ import { getServerSession } from 'next-auth/next';
 import { pipeline } from 'stream';
 
 import { AUTH_PROVIDER, SESSION_ENDED, SESSION_ENDED_HEADER } from '@/global/utils/constants';
-import { decryptContent } from '@/global/utils/crypt';
 
 import { getAuthOptions, getRequestKeycloakAuth, requestForcedRenewal } from './authOptions';
 
@@ -49,7 +48,7 @@ export const getProxyAuthorization = async (req: NextApiRequest, res: NextApiRes
 		return keycloakAuthorization(req);
 	}
 
-	return session?.account?.accessToken ? bearer(decryptContent(session.account.accessToken)) : { status: 'forward' };
+	return { status: 'forward' };
 };
 
 /**

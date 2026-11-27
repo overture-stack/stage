@@ -26,10 +26,8 @@ import React, { FunctionComponent, ReactNode, useEffect, useState } from 'react'
 import { Tooltip, TooltipProps } from 'react-tippy';
 
 import { parseExpiry, getDayValue } from '../../../global/utils/apiToken';
-import { getConfig } from '../../../global/config';
 import useAuthContext from '../../../global/hooks/useAuthContext';
 import {
-	AUTH_PROVIDER,
 	INTERNAL_API_PROXY,
 	KEYCLOAK_API_TOKENS_MIGRATION_URL,
 } from '../../../global/utils/constants';
@@ -39,12 +37,11 @@ import StyledLink from '../../Link';
 
 import defaultTheme from '../../theme';
 import { Checkmark } from '../../theme/icons';
-import { AccessLevel, parseScope, ScopeObj } from '../../../global/utils/egoTokenUtils';
 import ErrorNotification from '../../ErrorNotification';
 import { signOutIfSessionEnded } from '@/global/utils/signOutIfSessionEnded';
 
 import sleep from '../../utils/sleep';
-import DMSAdminContact, { GenericHelpMessage } from '../../DMSAdminContact';
+import { GenericHelpMessage } from '../../DMSAdminContact';
 import urlJoin from 'url-join';
 
 interface ApiToken {
@@ -91,11 +88,8 @@ const TooltipContainer = styled('div')`
 `;
 
 enum ApiTokenErrorType {
-	SCOPES_ERROR = 'scopes_error',
-	GENERATE_TOKEN_ERROR = 'generate_token_error',
 	REVOKE_TOKEN_ERROR = 'revoke_token_error',
 	FETCH_TOKENS_ERROR = 'fetch_tokens_error',
-	NO_VALID_PERMISSIONS_ERROR = 'no_valid_permissions_error',
 }
 
 type ErrorResponse = {
@@ -114,18 +108,6 @@ const WithGenericHelpMessage = ({ requestError }: { requestError: string }) => {
 
 const getErrorMessage = ({ type, statusCode }: ErrorResponse) => {
 	switch (type) {
-		case ApiTokenErrorType.SCOPES_ERROR:
-			return (
-				<WithGenericHelpMessage
-					requestError={`HTTP error ${statusCode}: Error fetching current permissions. Your API token could not be generated. `}
-				/>
-			);
-		case ApiTokenErrorType.GENERATE_TOKEN_ERROR:
-			return (
-				<WithGenericHelpMessage
-					requestError={`HTTP error ${statusCode}: Your API token could not be generated. `}
-				/>
-			);
 		case ApiTokenErrorType.REVOKE_TOKEN_ERROR:
 			return (
 				<WithGenericHelpMessage
@@ -137,13 +119,6 @@ const getErrorMessage = ({ type, statusCode }: ErrorResponse) => {
 				<WithGenericHelpMessage
 					requestError={`HTTP error ${statusCode}: Your existing API tokens could not be fetched. `}
 				/>
-			);
-		case ApiTokenErrorType.NO_VALID_PERMISSIONS_ERROR:
-			return (
-				<span>
-					You do not have permissions to generate an API token. Your permissions may have changed
-					recently. Please contact the <DMSAdminContact /> to gain the correct permissions.
-				</span>
 			);
 		default:
 			return <WithGenericHelpMessage requestError={`Your request could not be completed. `} />;
@@ -157,78 +132,7 @@ const ApiTokenInfo = () => {
 	const [copySuccess, setCopySuccess] = React.useState(false);
 	const [requestError, setRequestError] = React.useState<ErrorResponse | null>(null);
 	const theme = useTheme();
-	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
-
-	const isKeycloak = NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK;
-	const apiKeyEndpoint = isKeycloak
-		? INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT
-		: INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT;
-
-	const getUserScopes = async (userId: string) =>
-		fetch(urlJoin(INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT, `?userId=${userId}`), { method: 'GET' })
-			.then((res) => {
-				if (res.status !== 200) {
-					signOutIfSessionEnded(res);
-					setRequestError({ type: ApiTokenErrorType.SCOPES_ERROR, statusCode: res.status });
-					throw new Error(`${res.status}: ${ApiTokenErrorType.SCOPES_ERROR}`);
-				}
-				return res.json();
-			})
-			.then((json) => json.scopes)
-			.catch((err: Error) => {
-				console.warn(err);
-				return err;
-			});
-
-	// still need to display any errors for the generate request, as permissions may have changed in between
-	// the time a user signed in and when they attempted to generate a token
-	const generateApiToken = async () => {
-		if (user) {
-			const scopesResult = await getUserScopes(user?.id);
-
-			// prevent api token request if scopes request fails
-			if (!Array.isArray(scopesResult)) {
-				return;
-			}
-
-			const filteredScopes = scopesResult
-				.map((s: string) => parseScope(s))
-				.filter((s: ScopeObj) => s.accessLevel !== AccessLevel.DENY);
-
-			if (filteredScopes.length) {
-				const scopeParams = filteredScopes.map((f: ScopeObj) => `${f.policy}.${f.accessLevel}`);
-
-				const searchParam = new URLSearchParams({ user_id: user.id });
-				scopeParams.map((param) => searchParam.append('scopes', encodeURIComponent(param)));
-
-				const fullUrlApiKeyService = urlJoin(apiKeyEndpoint, `?${searchParam}`);
-
-				return fetch(fullUrlApiKeyService, { method: 'POST' })
-					.then((res) => {
-						if (res.status !== 200) {
-							signOutIfSessionEnded(res);
-							setRequestError({
-								type: ApiTokenErrorType.GENERATE_TOKEN_ERROR,
-								statusCode: res.status,
-							});
-							throw new Error(`${res.status}: ${ApiTokenErrorType.GENERATE_TOKEN_ERROR}`);
-						}
-						return res.json();
-					})
-					.then((newApiToken: ApiToken) => {
-						setExistingApiToken(newApiToken);
-						setRequestError(null);
-					})
-					.catch((err: Error) => {
-						console.warn(err.message);
-						return err;
-					});
-			} else {
-				// request for apiToken is skipped if filteredScopes is empty
-				setRequestError({ type: ApiTokenErrorType.NO_VALID_PERMISSIONS_ERROR });
-			}
-		}
-	};
+	const apiKeyEndpoint = INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT;
 
 	const revokeApiToken = async () => {
 		return (
@@ -324,14 +228,6 @@ const ApiTokenInfo = () => {
 		}
 	}, []);
 
-	const userEffectiveScopes = (user?.scope || [])
-		.map((s) => parseScope(s))
-		.filter((s: ScopeObj) => {
-			return s.accessLevel !== AccessLevel.DENY;
-		});
-
-	const userHasScopes = userEffectiveScopes.length > 0;
-
 	return (
 		<div>
 			<h2
@@ -366,23 +262,14 @@ const ApiTokenInfo = () => {
 					margin-top: 0.5rem;
 				`}
 			>
-				{isKeycloak ? (
-					<ErrorNotification title="API tokens unavailable" size="md">
-						New API tokens cannot be generated with Keycloak sign-in until Overture's access-control service
-						is integrated. You can still revoke an existing token. See the{' '}
-						<StyledLink href={KEYCLOAK_API_TOKENS_MIGRATION_URL} target="_blank" rel="noopener noreferrer">
-							migration guide
-						</StyledLink>
-						.
-					</ErrorNotification>
-				) : (
-					!userHasScopes && (
-						<ErrorNotification title="Invalid Permissions" size="md">
-							You do not have permissions to generate an API token. Please contact the{' '}
-							<DMSAdminContact /> to gain the correct permissions.
-						</ErrorNotification>
-					)
-				)}
+				<ErrorNotification title="API tokens unavailable" size="md">
+					New API tokens cannot be generated with Keycloak sign-in until Overture's access-control service
+					is integrated. You can still revoke an existing token. See the{' '}
+					<StyledLink href={KEYCLOAK_API_TOKENS_MIGRATION_URL} target="_blank" rel="noopener noreferrer">
+						migration guide
+					</StyledLink>
+					.
+				</ErrorNotification>
 			</div>
 			{requestError?.type && (
 				<div
@@ -413,18 +300,6 @@ const ApiTokenInfo = () => {
 					margin-bottom: 10px;
 				`}
 			>
-				{!isKeycloak && (
-					<Button
-						css={css`
-							margin-right: 10px;
-						`}
-						onClick={() => generateApiToken()}
-						isAsync
-						disabled={!userHasScopes}
-					>
-						Generate New Token
-					</Button>
-				)}
 				<Button
 					disabled={isEmpty(existingApiToken) || tokenIsExpired}
 					isAsync

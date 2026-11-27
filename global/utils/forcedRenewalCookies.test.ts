@@ -5,8 +5,6 @@ import { SESSION_ENDED } from './constants';
 import { requestKeycloakTokens } from './keycloakUtils';
 import { getProxyAuthorization, relayProxyResponse } from './protectedProxyAuth';
 
-// The EGO helpers load jsonwebtoken, which cannot load on Node 25 and later; these tests do not use EGO tokens.
-jest.mock('@/global/utils/egoTokenUtils', () => ({ decodeToken: jest.fn(), extractUser: jest.fn() }));
 jest.mock('./keycloakUtils', () => ({
 	endKeycloakSession: jest.fn(),
 	requestKeycloakTokens: jest.fn(),

@@ -1,13 +1,8 @@
-import axios from 'axios';
 import { AuthOptions } from 'next-auth';
-import { OAuthConfig } from 'next-auth/providers';
 import KeycloakProvider from 'next-auth/providers/keycloak';
-import urlJoin from 'url-join';
 
 import { getConfig } from '@/global/config';
 import { AUTH_PROVIDER, KEYCLOAK_URL_ISSUER, SESSION_ENDED } from '@/global/utils/constants';
-import { encryptContent } from '@/global/utils/crypt';
-import { decodeToken, extractUser } from '@/global/utils/egoTokenUtils';
 
 import { createRenewer, isRenewalDue, KeycloakAccount, RENEWAL_MARGIN_SECONDS } from './keycloakRenewal';
 import { endKeycloakSession, requestKeycloakTokens } from './keycloakUtils';
@@ -71,14 +66,6 @@ const takeForcedRenewal = (req: object, subject: string | undefined, nowMs: numb
 
 const logAuthEvent = (fields: { event: string; outcome: string; reason: string; subject?: string }): void => {
 	console.error(JSON.stringify({ ...fields, timestamp: new Date().toISOString() }));
-};
-
-const fetchEgoToken = async (egoLoginUrl: string, loginNonce: string) => {
-	const { data } = await axios.post(egoLoginUrl, null, {
-		headers: { Accept: '*/*', Cookie: `LOGIN_NONCE=${loginNonce}` },
-	});
-
-	return data;
 };
 
 const endedSessionToken = (token: any) => ({
@@ -146,13 +133,10 @@ const endKeycloakSessionForSignOut = async (token: any): Promise<void> => {
 export const getAuthOptions = (req: { cookies: Partial<Record<string, string>> }): AuthOptions => {
 	const {
 		KEYCLOAK_CLIENT_SECRET,
-		NEXT_PUBLIC_EGO_API_ROOT,
-		NEXT_PUBLIC_EGO_CLIENT_ID,
 		NEXT_PUBLIC_KEYCLOAK_CLIENT_ID,
 		SESSION_ENCRYPTION_SECRET,
 		SESSION_IDLE_TIMEOUT_SECONDS,
 	} = getConfig();
-	const egoLoginUrl = urlJoin(NEXT_PUBLIC_EGO_API_ROOT, `/oauth/ego-token?client_id=${NEXT_PUBLIC_EGO_CLIENT_ID}`);
 
 	return {
 		secret: SESSION_ENCRYPTION_SECRET,
@@ -162,50 +146,12 @@ export const getAuthOptions = (req: { cookies: Partial<Record<string, string>> }
 				clientSecret: KEYCLOAK_CLIENT_SECRET,
 				issuer: KEYCLOAK_URL_ISSUER,
 			}),
-			{
-				id: AUTH_PROVIDER.EGO,
-				name: AUTH_PROVIDER.EGO,
-				type: 'oauth',
-				authorization: {
-					url: '',
-				},
-				token: {
-					url: undefined,
-				},
-				userinfo: {
-					url: undefined,
-					async request() {
-						return {
-							login_nonce: req.cookies['LOGIN_NONCE'],
-						};
-					},
-				},
-				async profile({ login_nonce }: any) {
-					const egoToken = login_nonce ? await fetchEgoToken(egoLoginUrl, login_nonce) : null;
-
-					const userInfo = egoToken ? decodeToken(egoToken) : null;
-					if (userInfo) {
-						const user = extractUser(userInfo);
-
-						return {
-							egoToken: egoToken,
-							...user,
-						};
-					}
-					return null;
-				},
-				checks: ['none'],
-				clientId: NEXT_PUBLIC_EGO_CLIENT_ID,
-			} as OAuthConfig<any>,
 		],
 		pages: {
 			signIn: '/login',
 		},
 		callbacks: {
-			async jwt({ account, profile, token, trigger, user }: any) {
-				if (trigger === 'signIn' && account?.provider === AUTH_PROVIDER.EGO) {
-					return { ...token, account, profile: user };
-				}
+			async jwt({ account, profile, token, trigger }: any) {
 				if (trigger === 'signIn' && account?.provider === AUTH_PROVIDER.KEYCLOAK) {
 					recordAccessToken(req, account.access_token);
 					return { ...token, account, profile };
@@ -214,19 +160,11 @@ export const getAuthOptions = (req: { cookies: Partial<Record<string, string>> }
 					return keepKeycloakSessionCurrent(token, req);
 				}
 
-				return token;
+				// A session left by a sign-in provider Stage no longer offers holds nothing Stage can use.
+				return token.account ? endedSessionToken(token) : token;
 			},
 			async session({ session, token }: any) {
 				const provider = token.account?.provider;
-				if (provider === AUTH_PROVIDER.EGO) {
-					const { egoToken, scope, ...profileWithoutEgoToken } = token.profile;
-					session.account = {
-						accessToken: encryptContent(egoToken),
-						provider: token?.account?.provider,
-					};
-					session.scopes = scope;
-					session.user = { ...profileWithoutEgoToken };
-				}
 				if (provider === AUTH_PROVIDER.KEYCLOAK) {
 					// The browser receives the user's identity only; tokens stay on the server-side session token.
 					return {
@@ -244,7 +182,7 @@ export const getAuthOptions = (req: { cookies: Partial<Record<string, string>> }
 					};
 				}
 
-				return session;
+				return token.error === SESSION_ENDED ? { ...session, error: SESSION_ENDED } : session;
 			},
 		},
 		events: {

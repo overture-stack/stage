@@ -21,19 +21,37 @@ const keycloakSecretProblems = (env) => {
 		: missing;
 };
 
+/**
+ * Describes why `env` names a sign-in provider Stage does not offer, or undefined when it names Keycloak or none.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string | undefined}
+ */
+const findAuthProviderProblem = (env) => {
+	const provider = (env.NEXT_PUBLIC_AUTH_PROVIDER || '').toLowerCase();
+	return provider === '' || provider === 'keycloak'
+		? undefined
+		: 'NEXT_PUBLIC_AUTH_PROVIDER must be keycloak or unset, since Keycloak is the only sign-in Stage offers; see docs/migration.md';
+};
+
 const findAuthSecretProblems = (env) =>
 	(env.NEXT_PUBLIC_AUTH_PROVIDER || '').toLowerCase() === 'keycloak' ? keycloakSecretProblems(env) : [];
 
 /**
- * Stops Stage from starting when Keycloak sign-in is configured without the secrets it needs.
+ * Stops Stage from starting when it names a sign-in provider other than Keycloak, or configures Keycloak sign-in
+ * without the secrets it needs.
  *
  * @param {Record<string, string | undefined>} env
  */
 const assertAuthSecrets = (env) => {
+	const providerProblem = findAuthProviderProblem(env);
+	if (providerProblem) {
+		throw new Error(`Stage cannot start: ${providerProblem}`);
+	}
 	const problems = findAuthSecretProblems(env);
 	if (problems.length > 0) {
 		throw new Error(`Stage cannot start with Keycloak sign-in: ${problems.join('; ')}`);
 	}
 };
 
-module.exports = { assertAuthSecrets, findAuthSecretProblems };
+module.exports = { assertAuthSecrets, findAuthProviderProblem, findAuthSecretProblems };

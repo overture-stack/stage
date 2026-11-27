@@ -13,8 +13,6 @@ import {
 } from './protectedProxyAuth';
 
 jest.mock('next-auth/next', () => ({ getServerSession: jest.fn() }));
-// The EGO helpers load jsonwebtoken, which cannot load on Node 25 and later; these tests do not use EGO tokens.
-jest.mock('@/global/utils/egoTokenUtils', () => ({ decodeToken: jest.fn(), extractUser: jest.fn() }));
 jest.mock('./keycloakUtils', () => ({
 	endKeycloakSession: jest.fn(),
 	requestKeycloakTokens: jest.fn(),
@@ -128,14 +126,14 @@ describe('getProxyAuthorization', () => {
 		expect(result).toEqual({ status: 'forward' });
 	});
 
-	it("forwards an EGO session's token as a bearer token", async () => {
+	it('refuses a session left by a sign-in provider Stage no longer offers, forwarding nothing', async () => {
 		mockedGetServerSession.mockImplementation(
-			sessionReadFrom({ account: { provider: 'ego' }, profile: { egoToken: 'ego-jwt', scope: [] } }),
+			sessionReadFrom({ account: { accessToken: 'ego-token', provider: 'ego' }, profile: {}, sub: 'user-1' }),
 		);
 
 		const result = await getProxyAuthorization(request(), response());
 
-		expect(result).toEqual({ authorization: 'Bearer ego-jwt', status: 'forward' });
+		expect(result).toEqual({ status: 'refused' });
 	});
 });
 

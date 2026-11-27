@@ -49,16 +49,9 @@ describe('userFromSession', () => {
 
 	it('describes nobody when there is no session', () => {
 		expect(userFromSession(AUTH_PROVIDER.KEYCLOAK, null)).toBeUndefined();
-		expect(userFromSession(AUTH_PROVIDER.EGO, null)).toBeUndefined();
 	});
 
-	it("describes an EGO session's user with its scopes", () => {
-		const egoSession = { scopes: ['PROGRAM.READ'], user: { email: 'ada@example.org', id: 'user-1' } };
-
-		expect(userFromSession(AUTH_PROVIDER.EGO, egoSession)).toEqual({
-			email: 'ada@example.org',
-			id: 'user-1',
-			scope: ['PROGRAM.READ'],
-		});
+	it('describes nobody when sign-in is not configured, whatever the session holds', () => {
+		expect(userFromSession('', keycloakSession)).toBeUndefined();
 	});
 });
