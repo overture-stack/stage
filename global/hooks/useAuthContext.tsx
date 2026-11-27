@@ -58,7 +58,8 @@ export const AuthProvider = ({
 	session: any;
 }) => {
 	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
-	const [user, setUser] = useState<UserWithId>();
+	// Read the session on the first render, so the server's paint matches the browser's.
+	const [user, setUser] = useState<UserWithId | undefined>(() => userFromSession(NEXT_PUBLIC_AUTH_PROVIDER, session));
 	const [accessProblem, reportAccessProblem] = useState<AccessProblem>();
 
 	useEffect(() => {
