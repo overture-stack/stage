@@ -28,7 +28,11 @@ import { Tooltip, TooltipProps } from 'react-tippy';
 import { parseExpiry, getDayValue } from '../../../global/utils/apiToken';
 import { getConfig } from '../../../global/config';
 import useAuthContext from '../../../global/hooks/useAuthContext';
-import { AUTH_PROVIDER, INTERNAL_API_PROXY } from '../../../global/utils/constants';
+import {
+	AUTH_PROVIDER,
+	INTERNAL_API_PROXY,
+	KEYCLOAK_API_TOKENS_MIGRATION_URL,
+} from '../../../global/utils/constants';
 
 import Button from '../../Button';
 import StyledLink from '../../Link';
@@ -41,7 +45,6 @@ import { signOutIfSessionEnded } from '@/global/utils/signOutIfSessionEnded';
 
 import sleep from '../../utils/sleep';
 import DMSAdminContact, { GenericHelpMessage } from '../../DMSAdminContact';
-import { scopesFromPermissions, permissionBodyParams } from '@/global/utils/keycloakUtils';
 import urlJoin from 'url-join';
 
 interface ApiToken {
@@ -156,48 +159,26 @@ const ApiTokenInfo = () => {
 	const theme = useTheme();
 	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
 
-	const apiKeyEndpoint =
-		NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK
-			? INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT
-			: INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT;
+	const isKeycloak = NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK;
+	const apiKeyEndpoint = isKeycloak
+		? INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT
+		: INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT;
 
-	const getUserScopes = async (userId: string) => {
-		return NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK
-			? await fetch(urlJoin(INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_TOKEN_ENDPOINT), {
-					method: 'POST',
-					body: permissionBodyParams(),
-			  })
-					.then((res) => {
-						if (res.status !== 200) {
-							signOutIfSessionEnded(res);
-							setRequestError({ type: ApiTokenErrorType.SCOPES_ERROR, statusCode: res.status });
-							throw new Error(`${res.status}: ${ApiTokenErrorType.SCOPES_ERROR}`);
-						}
-						return res.json();
-					})
-					.then((permissions) => scopesFromPermissions(permissions))
-					.catch((err: Error) => {
-						console.warn(err);
-						return err;
-					})
-			: await fetch(
-					urlJoin(INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT, `?userId=${userId}`),
-					{ method: 'GET' },
-			  )
-					.then((res) => {
-						if (res.status !== 200) {
-							signOutIfSessionEnded(res);
-							setRequestError({ type: ApiTokenErrorType.SCOPES_ERROR, statusCode: res.status });
-							throw new Error(`${res.status}: ${ApiTokenErrorType.SCOPES_ERROR}`);
-						}
-						return res.json();
-					})
-					.then((json) => json.scopes)
-					.catch((err: Error) => {
-						console.warn(err);
-						return err;
-					});
-	};
+	const getUserScopes = async (userId: string) =>
+		fetch(urlJoin(INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT, `?userId=${userId}`), { method: 'GET' })
+			.then((res) => {
+				if (res.status !== 200) {
+					signOutIfSessionEnded(res);
+					setRequestError({ type: ApiTokenErrorType.SCOPES_ERROR, statusCode: res.status });
+					throw new Error(`${res.status}: ${ApiTokenErrorType.SCOPES_ERROR}`);
+				}
+				return res.json();
+			})
+			.then((json) => json.scopes)
+			.catch((err: Error) => {
+				console.warn(err);
+				return err;
+			});
 
 	// still need to display any errors for the generate request, as permissions may have changed in between
 	// the time a user signed in and when they attempted to generate a token
@@ -385,11 +366,22 @@ const ApiTokenInfo = () => {
 					margin-top: 0.5rem;
 				`}
 			>
-				{!userHasScopes && (
-					<ErrorNotification title="Invalid Permissions" size="md">
-						You do not have permissions to generate an API token. Please contact the{' '}
-						<DMSAdminContact /> to gain the correct permissions.
+				{isKeycloak ? (
+					<ErrorNotification title="API tokens unavailable" size="md">
+						New API tokens cannot be generated with Keycloak sign-in until Overture's access-control service
+						is integrated. You can still revoke an existing token. See the{' '}
+						<StyledLink href={KEYCLOAK_API_TOKENS_MIGRATION_URL} target="_blank" rel="noopener noreferrer">
+							migration guide
+						</StyledLink>
+						.
 					</ErrorNotification>
+				) : (
+					!userHasScopes && (
+						<ErrorNotification title="Invalid Permissions" size="md">
+							You do not have permissions to generate an API token. Please contact the{' '}
+							<DMSAdminContact /> to gain the correct permissions.
+						</ErrorNotification>
+					)
 				)}
 			</div>
 			{requestError?.type && (
@@ -421,16 +413,18 @@ const ApiTokenInfo = () => {
 					margin-bottom: 10px;
 				`}
 			>
-				<Button
-					css={css`
-						margin-right: 10px;
-					`}
-					onClick={() => generateApiToken()}
-					isAsync
-					disabled={!userHasScopes}
-				>
-					Generate New Token
-				</Button>
+				{!isKeycloak && (
+					<Button
+						css={css`
+							margin-right: 10px;
+						`}
+						onClick={() => generateApiToken()}
+						isAsync
+						disabled={!userHasScopes}
+					>
+						Generate New Token
+					</Button>
+				)}
 				<Button
 					disabled={isEmpty(existingApiToken) || tokenIsExpired}
 					isAsync

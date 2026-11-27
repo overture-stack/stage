@@ -35,11 +35,12 @@ export const LOGIN_PATH = '/login';
 
 // external docs links
 export const HELP_URL = 'https://github.com/overture-stack/stage/issues/new/choose';
+export const KEYCLOAK_API_TOKENS_MIGRATION_URL =
+	'https://github.com/overture-stack/stage/blob/main/docs/migration.md#keycloak-api-tokens';
 export const EMAIL_SETTING_URL = 'admin@example.com';
 
 // keycloak
 export const KEYCLOAK_URL_ISSUER = urlJoin(NEXT_PUBLIC_KEYCLOAK_HOST, 'realms', NEXT_PUBLIC_KEYCLOAK_REALM);
-export const KEYCLOAK_URL_TOKEN = urlJoin(KEYCLOAK_URL_ISSUER, 'protocol/openid-connect/token');
 export const KEYCLOAK_API_KEY_ENDPOINT = urlJoin(KEYCLOAK_URL_ISSUER, 'apikey/api_key');
 
 export const AUTH_PROVIDER = {
@@ -66,5 +67,4 @@ export const INTERNAL_API_PROXY = {
 	PROTECTED_EGO_APIKEY_ENDPOINT: urlJoin(PROXY_PROTECTED_API_PATH, 'ego/apikey'),
 	PROTECTED_EGO_API_SCOPES_ENDPOINT: urlJoin(PROXY_PROTECTED_API_PATH, 'ego/scopes'),
 	PROTECTED_KEYCLOAK_APIKEY_ENDPOINT: urlJoin(PROXY_PROTECTED_API_PATH, 'keycloak/apikey'),
-	PROTECTED_KEYCLOAK_TOKEN_ENDPOINT: urlJoin(PROXY_PROTECTED_API_PATH, 'keycloak/token'),
 };

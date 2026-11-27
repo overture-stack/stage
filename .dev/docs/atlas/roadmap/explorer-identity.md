@@ -10,7 +10,7 @@ The explorer has to send a signed-in person's Arranger calls with their access t
 4. **Nothing fetched under one identity outlives it on screen.** When the session's subject changes (signed in to signed out, the reverse, or one person to another), everything the explorer fetched is dropped and fetched again through the right proxy, including any cached response. That covers a session ending on its own, by expiry or by Keycloak ending it, as well as a sign-out, and it happens without the person reloading the page.
 5. **A download checks the session first.** Read the session right before the download is submitted; if it has ended, sign out instead of downloading.
 6. **The proxy decides its own cross-origin policy.** Upstream `Access-Control-*` headers are withheld from relayed responses.
-7. **A 401 is final after the one forced renewal.** When an access token is refused again after the forced renewal, the explorer shows the refusal, keeps the session, and sends nothing more until the access token changes. A 403 is shown as a refusal too. Test: requests after the renewal are bounded at one retry.
+7. **A 401 is final after the one forced renewal.** The proxy, not the page, retries: after a renewal that gives a new access token, it sends the request once more and relays that answer. When an access token is refused again after the forced renewal, the explorer shows the refusal, keeps the session, and sends nothing more until the access token changes. A 403 is shown as a refusal too. Test: requests after the renewal are bounded at one retry.
 8. **Reduced results say so.** A response carrying `Usher-Suspended: true` shows a notice that results are limited while access checks are unavailable.
 
 ## Steps
@@ -36,7 +36,7 @@ No page change is needed to start. The explorer already shows row counts and row
 
 What the bridge answers, and what reaches the page, for:
 
-- a refused identity: a 401 `invalid_token` should end the session through the forced renewal if Keycloak agrees, and otherwise reach the page unchanged;
+- a refused identity: a 401 `invalid_token` should end the session through the forced renewal if Keycloak agrees; otherwise the proxy resends once with the renewed token, and only a second refusal reaches the page;
 - the mock controller being unreachable.
 
 Both feed iMicroSeq portal-ui's port of this pattern, so record what the run shows in `session-layer.md`.

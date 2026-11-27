@@ -4,8 +4,10 @@
 
 ### Usher integration: replace EGO, and adopt Usher for access control
 Stage is the first integration target for Usher (Overture's access authorization service), proven in
-overture-dev before the work carries to iMicroSeq's portal-ui. Four pieces, in design as of
-September 2026, nothing implemented yet:
+overture-dev before the work carries to iMicroSeq's portal-ui. Keycloak sign-in, server-side renewal
+and sign-out are built, and so is searching as the signed-in person, apart from the explorer steps
+still open below. The order of what remains follows the iMicroSeq epics: login and logout (#182)
+first, then study management (#225).
 
 - **Remove EGO, move authentication to Keycloak.** Stage already supports both providers, selected
   by `NEXT_PUBLIC_AUTH_PROVIDER`, so this is removal of a path rather than construction of one.
@@ -21,9 +23,18 @@ September 2026, nothing implemented yet:
 - **Add an access-management surface, consumed rather than built.** Usher ships this as a reusable
   UI package and Stage takes it as a dependency. Stage's requirements of that package, the reference
   implementation it is modelled on, and what is settled versus open: `.dev/docs/usher/access-management-ui.md`.
-- **Search as the signed-in person.** The explorer sends a signed-in person's Arranger calls with their
-  access token, so an ushered Arranger answers with what they may reach. Plan:
+- **Search as the signed-in person.** Built: the explorer sends a signed-in person's Arranger calls
+  with their access token, so an ushered Arranger answers with what they may reach. Still open: the
+  session check before a download, which waits for an Arranger release carrying the Safari download
+  fix, and an example environment file for the `stage-local` client. Plan:
   `.dev/docs/atlas/roadmap/explorer-identity.md`.
+- **Step-up for management calls.** When Usher's Controller answers 401 with
+  `insufficient_user_authentication`, the person signs in again through Keycloak with its
+  `acr_values` and `max_age`, and returns to the form prefilled to press the action again. Nothing is
+  replayed and no pending request is kept on the server. The form's state waits in sessionStorage,
+  cleared once the form is shown again or abandoned, and never in a URL, `callbackUrl` or the
+  authorize `state`: those reach Keycloak, proxy and server logs and browser history, and the form
+  can hold email addresses. Waits for the confirmation level in Keycloak.
 - **A fifth piece the developer expects to surface later**, not yet named.
 
 The API-token surface on `/user` is the nearest existing thing and is not being replaced: it already
@@ -44,6 +55,12 @@ Two linked initiatives: framework migration off Next.js (no replacement chosen y
 What that layer must do, in short: the browser holds no token, encrypted or not, only an opaque session reference into a server-side store. Refresh happens on the server ahead of expiry, one refresh at a time per session, and a failed refresh ends the session. Every secret fails closed. The session never outlives Keycloak's own. And a 401 from an ushered application is read as "this token is no good", not as a reason to fall back to anonymous.
 
 **These are a design constraint on the move, not a description of a layer to port.** Three of the rules were decided for iMicroSeq's portal and adopted for Stage on 2026-10-20: the sign-in token is kept out of what page scripts can read and refreshed before it expires, a session whose refresh fails ends, and the browser receives no token. It matters beyond Stage because iMicroSeq's portal is moving onto Stage's pattern. The rules and each one's standing: `.dev/docs/atlas/roadmap/session-layer.md`.
+
+**The browser holding no token waits for this move.** Today pages read no token, but the session
+cookie carries the tokens, encrypted with a key only Stage's server holds. Closing that inside
+NextAuth would need a database and a rebuild of the renewal, all of it discarded at the move, so it
+is built with the replacement instead. The exposure meanwhile: a copied cookie's refresh token keeps
+working until Keycloak's session ends.
 
 ---
 

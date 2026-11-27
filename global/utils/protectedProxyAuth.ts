@@ -22,12 +22,14 @@ const bearer = (accessToken: string): ProxyAuthorization => ({
 	status: 'forward', // the upstream, not Stage, decides what this token may see
 });
 
-const keycloakForwardedRequests = new WeakSet<object>();
+const keycloakForwardedTokens = new WeakMap<object, string>();
+
+const resentRequests = new WeakSet<object>();
 
 const keycloakAuthorization = (req: NextApiRequest): ProxyAuthorization => {
 	const keycloakAuth = getRequestKeycloakAuth(req);
 	if (keycloakAuth?.status === 'current') {
-		keycloakForwardedRequests.add(req);
+		keycloakForwardedTokens.set(req, keycloakAuth.accessToken);
 		return bearer(keycloakAuth.accessToken);
 	}
 	return keycloakAuth?.status === 'unavailable' ? { status: 'unavailable' } : { status: 'refused' };
@@ -48,6 +50,41 @@ export const getProxyAuthorization = async (req: NextApiRequest, res: NextApiRes
 	}
 
 	return session?.account?.accessToken ? bearer(decryptContent(session.account.accessToken)) : { status: 'forward' };
+};
+
+/**
+ * The headers sent upstream for a page's request: the page's own, without its cookies or any authorization it
+ * sent, plus `authorization` when Stage forwards a credential. Incoming header names are lowercase, so removing
+ * the page's `authorization` matters: a capitalized `Authorization` set beside it would not replace it.
+ */
+export const upstreamRequestHeaders = (
+	headers: IncomingHttpHeaders,
+	authorization: string | undefined,
+): IncomingHttpHeaders => {
+	const kept = Object.fromEntries(
+		Object.entries(headers).filter(([name]) => !['authorization', 'cookie'].includes(name.toLowerCase())),
+	);
+	return authorization ? { ...kept, authorization } : kept;
+};
+
+/**
+ * Reads a request body whole, so the request can be sent upstream a second time. Resolves to undefined when the
+ * body is larger than `limitBytes`, having read it to the end so the connection can still carry an answer.
+ */
+export const readRequestBody = async (
+	body: AsyncIterable<Buffer | string>,
+	limitBytes: number,
+): Promise<Buffer | undefined> => {
+	const chunks: Buffer[] = [];
+	const size = { bytes: 0 };
+	for await (const chunk of body) {
+		const buffer = Buffer.from(chunk);
+		size.bytes += buffer.length;
+		if (size.bytes <= limitBytes) {
+			chunks.push(buffer);
+		}
+	}
+	return size.bytes <= limitBytes ? Buffer.concat(chunks) : undefined;
 };
 
 const logProxyEvent = (fields: { event: string; outcome: string; reason: string }): void => {
@@ -123,22 +160,40 @@ const renewAfterRejection = async (req: NextApiRequest, res: NextApiResponse): P
 	return session?.error === SESSION_ENDED;
 };
 
+const renewedAuthorization = (req: NextApiRequest, sentAccessToken: string | undefined): string | undefined => {
+	const keycloakAuth = getRequestKeycloakAuth(req);
+	return keycloakAuth?.status === 'current' && keycloakAuth.accessToken !== sentAccessToken
+		? `Bearer ${keycloakAuth.accessToken}`
+		: undefined;
+};
+
 /**
  * Relays an upstream response to the page, without connection-level headers, cookies or authentication
  * challenges. When the upstream answers 401 to a request sent with a Keycloak access token, the session is
  * renewed first, so Keycloak decides at once whether it goes on. If Keycloak has ended it, the page gets the
- * proxy's own 401 `session_ended` instead of the upstream's answer.
+ * proxy's own 401 `session_ended` instead of the upstream's answer. If the renewal gave a new access token, the
+ * request is sent once more with it through `resend`, and whatever the upstream answers that time is relayed.
  */
 export const relayProxyResponse = async (
 	proxyResponse: IncomingMessage,
 	req: NextApiRequest,
 	res: NextApiResponse,
+	resend?: (authorization: string) => void,
 ): Promise<void> => {
-	const isUpstreamRejection = proxyResponse.statusCode === 401 && keycloakForwardedRequests.has(req);
+	const sentAccessToken = keycloakForwardedTokens.get(req);
+	const isUpstreamRejection =
+		proxyResponse.statusCode === 401 && sentAccessToken !== undefined && !resentRequests.has(req);
 	const hasSessionEnded = isUpstreamRejection && (await renewAfterRejection(req, res));
 	if (hasSessionEnded) {
 		proxyResponse.resume();
 		answerSessionEnded(res);
+		return;
+	}
+	const authorization = isUpstreamRejection ? renewedAuthorization(req, sentAccessToken) : undefined;
+	if (authorization && resend) {
+		proxyResponse.resume();
+		resentRequests.add(req);
+		resend(authorization);
 		return;
 	}
 

@@ -3,7 +3,13 @@ import { PassThrough, Readable } from 'stream';
 
 import { SESSION_ENDED } from './constants';
 import { requestKeycloakTokens } from './keycloakUtils';
-import { failProxyResponse, getProxyAuthorization, relayProxyResponse } from './protectedProxyAuth';
+import {
+	failProxyResponse,
+	getProxyAuthorization,
+	readRequestBody,
+	relayProxyResponse,
+	upstreamRequestHeaders,
+} from './protectedProxyAuth';
 
 jest.mock('next-auth/next', () => ({ getServerSession: jest.fn() }));
 // The EGO helpers load jsonwebtoken, which cannot load on Node 25 and later; these tests do not use EGO tokens.
@@ -193,13 +199,61 @@ describe('relayProxyResponse', () => {
 		expect(JSON.parse(await bodyOf(res))).toEqual({ error: 'session_ended' });
 	});
 
-	it("relays the upstream's 401 unchanged when the forced renewal keeps the session", async () => {
+	it('resends the request once with the renewed access token, answering the page nothing yet, when the forced renewal after an upstream 401 succeeds', async () => {
+		mockedRequestTokens.mockResolvedValue({ ok: true, tokens: { access_token: 'access-renewed', expires_in: 300 } });
+		const { req, res } = await forwardedWithKeycloak();
+		const resend = jest.fn();
+
+		await relayProxyResponse(upstreamResponse(401), req, res, resend);
+
+		expect(mockedRequestTokens).toHaveBeenCalledTimes(1);
+		expect(resend).toHaveBeenCalledTimes(1);
+		expect(resend).toHaveBeenCalledWith('Bearer access-renewed');
+		expect(res.statusCode).toBe(200);
+		expect(res.writableEnded).toBe(false);
+	});
+
+	it("relays the resent request's answer as it comes, renewing no further, when the upstream refuses it again", async () => {
+		mockedRequestTokens.mockResolvedValue({ ok: true, tokens: { access_token: 'access-renewed', expires_in: 300 } });
+		const { req, res } = await forwardedWithKeycloak();
+		const resend = jest.fn();
+		await relayProxyResponse(upstreamResponse(401), req, res, resend);
+
+		await relayProxyResponse(upstreamResponse(401, {}, 'refused again'), req, res, resend);
+
+		expect(mockedRequestTokens).toHaveBeenCalledTimes(1);
+		expect(resend).toHaveBeenCalledTimes(1);
+		expect(res.statusCode).toBe(401);
+		expect(await bodyOf(res)).toBe('refused again');
+	});
+
+	it("relays the upstream's first 401 after a successful renewal when the route sends requests once only", async () => {
 		mockedRequestTokens.mockResolvedValue({ ok: true, tokens: { access_token: 'access-renewed', expires_in: 300 } });
 		const { req, res } = await forwardedWithKeycloak();
 
 		await relayProxyResponse(upstreamResponse(401), req, res);
 
 		expect(mockedRequestTokens).toHaveBeenCalledTimes(1);
+		expect(res.statusCode).toBe(401);
+		expect(await bodyOf(res)).toBe('upstream body');
+	});
+
+	it("relays the upstream's 401 unchanged when no renewal happened, as when this person's forced renewal this minute is spent", async () => {
+		mockedRequestTokens.mockResolvedValue({ ok: true, tokens: { access_token: 'access-renewed', expires_in: 300 } });
+		const session = keycloakSession();
+		mockedGetServerSession.mockImplementation(sessionReadFrom(session));
+		const firstRequest = request();
+		await getProxyAuthorization(firstRequest, pageResponse());
+		await relayProxyResponse(upstreamResponse(401), firstRequest, pageResponse(), jest.fn());
+		const req = request();
+		const res = pageResponse();
+		await getProxyAuthorization(req, res);
+		const resend = jest.fn();
+
+		await relayProxyResponse(upstreamResponse(401), req, res, resend);
+
+		expect(mockedRequestTokens).toHaveBeenCalledTimes(1);
+		expect(resend).not.toHaveBeenCalled();
 		expect(res.statusCode).toBe(401);
 		expect(await bodyOf(res)).toBe('upstream body');
 	});
@@ -290,6 +344,64 @@ describe('relayProxyResponse', () => {
 		expect(errorLog.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
 			expect.objectContaining({ event: 'proxy.relay_interrupted', outcome: 'failure' }),
 		);
+	});
+});
+
+describe('upstreamRequestHeaders', () => {
+	it("sends the session's access token as the only authorization, replacing one the page sent", () => {
+		const headers = upstreamRequestHeaders({ authorization: 'Bearer page-token' }, 'Bearer access-current');
+
+		expect(Object.entries(headers).filter(([name]) => name.toLowerCase() === 'authorization')).toEqual([
+			['authorization', 'Bearer access-current'],
+		]);
+	});
+
+	it('sends no authorization for a request without a session, even when the page sent one', () => {
+		const headers = upstreamRequestHeaders({ authorization: 'Bearer page-token' }, undefined);
+
+		expect(Object.keys(headers).map((name) => name.toLowerCase())).not.toContain('authorization');
+	});
+
+	it("sends none of the page's cookies upstream", () => {
+		const headers = upstreamRequestHeaders({ cookie: 'next-auth.session-token=abc' }, 'Bearer access-current');
+
+		expect(headers).not.toHaveProperty('cookie');
+	});
+
+	it("keeps the page's other headers", () => {
+		const headers = upstreamRequestHeaders(
+			{ accept: 'application/json', 'content-type': 'application/json' },
+			'Bearer access-current',
+		);
+
+		expect(headers).toEqual({
+			accept: 'application/json',
+			authorization: 'Bearer access-current',
+			'content-type': 'application/json',
+		});
+	});
+});
+
+describe('readRequestBody', () => {
+	it('returns the whole body when it fits within the limit', async () => {
+		const body = await readRequestBody(Readable.from([Buffer.from('{"query":'), Buffer.from('"{}"}')]), 64);
+
+		expect(body?.toString()).toBe('{"query":"{}"}');
+	});
+
+	it('returns an empty body for a request that sends none', async () => {
+		const body = await readRequestBody(Readable.from([]), 64);
+
+		expect(body?.length).toBe(0);
+	});
+
+	it('returns nothing for a body larger than the limit, after reading it to the end', async () => {
+		const stream = Readable.from([Buffer.alloc(40), Buffer.alloc(40)]);
+
+		const body = await readRequestBody(stream, 64);
+
+		expect(body).toBeUndefined();
+		expect(stream.readableEnded).toBe(true);
 	});
 });
 

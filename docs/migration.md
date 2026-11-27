@@ -14,11 +14,11 @@ These changes apply to deployments with `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`. De
 
 ### API tokens are not issued in Keycloak deployments {#keycloak-api-tokens}
 
-**What changed:** Keycloak is used for identity only. Stage no longer requests permissions from Keycloak at sign-in, and the session sent to the browser carries no tokens or scopes. The API-token page therefore offers no scopes in Keycloak deployments, and `NEXT_PUBLIC_KEYCLOAK_PERMISSION_AUDIENCE` has no effect on sign-in.
+**What changed:** Keycloak is used for identity only. Stage requests no permissions from Keycloak, the session sent to the browser carries no tokens or scopes, and the protected proxy forwards no request to Keycloak's token endpoint: the page never obtains a token. So in Keycloak deployments the API-token page no longer offers to generate a token, and the proxy refuses requests to create one. Listing and revoking existing tokens still work. `NEXT_PUBLIC_KEYCLOAK_PERMISSION_AUDIENCE` is no longer read.
 
-**How to tell you are affected:** the API-token page shows that you do not have permissions to generate an API token.
+**How to tell you are affected:** the API-token page shows that API tokens are unavailable with Keycloak sign-in, and has no button to generate one.
 
-**What to do:** nothing in Stage's configuration restores it. API tokens for Keycloak deployments return with Overture's access-control service, Usher. Deployments that issue API tokens through Stage should stay on EGO, or on Stage 1.1, until then.
+**What to do:** nothing in Stage's configuration restores it. API tokens for Keycloak deployments return with Overture's access-control service, Usher. Meanwhile, revoke any token you no longer need from the same page. Deployments that issue API tokens through Stage should stay on EGO, or on Stage 1.1, until then.
 
 ### Signed-in sessions end after 30 minutes idle {#session-idle-limit}
 

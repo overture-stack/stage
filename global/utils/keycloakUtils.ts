@@ -3,27 +3,6 @@ import urlJoin from 'url-join';
 
 import { TokenRequestResult } from './keycloakRenewal';
 
-export const permissionBodyParams = () => {
-	const { NEXT_PUBLIC_KEYCLOAK_PERMISSION_AUDIENCE } = getConfig();
-	return new URLSearchParams({
-		grant_type: 'urn:ietf:params:oauth:grant-type:uma-ticket',
-		audience: NEXT_PUBLIC_KEYCLOAK_PERMISSION_AUDIENCE,
-		response_mode: 'permissions',
-	});
-};
-
-export type Permission = {
-	rsid: string;
-	rsname: string;
-	scopes: string[];
-};
-
-export const scopesFromPermissions = (permissions: Permission[]) => {
-	return permissions
-		.filter(({ scopes }) => scopes)
-		.flatMap(({ rsname, scopes }) => scopes.flatMap((scope) => [rsname + '.' + scope]));
-};
-
 const openIdConnectEndpoint = (endpoint: 'logout' | 'token'): string => {
 	const { NEXT_PUBLIC_KEYCLOAK_HOST, NEXT_PUBLIC_KEYCLOAK_REALM } = getConfig();
 	return urlJoin(NEXT_PUBLIC_KEYCLOAK_HOST, 'realms', NEXT_PUBLIC_KEYCLOAK_REALM, 'protocol/openid-connect', endpoint);

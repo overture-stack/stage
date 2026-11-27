@@ -1,36 +1,36 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import httpProxy from 'http-proxy';
+import { Readable } from 'stream';
 
 import { getConfig } from '@/global/config';
 import {
 	answerSessionEnded,
 	failProxyResponse,
 	getProxyAuthorization,
+	readRequestBody,
 	relayProxyResponse,
+	upstreamRequestHeaders,
 } from '@/global/utils/protectedProxyAuth';
-import {
-	INTERNAL_API_PROXY,
-	KEYCLOAK_API_KEY_ENDPOINT,
-	KEYCLOAK_URL_TOKEN,
-	EGO_API_KEY_ENDPOINT,
-	EGO_SCOPES_ENDPOINT,
-} from '@/global/utils/constants';
+import { buildProxyRoutes, findProxyRoute, isMethodAllowed } from '@/global/utils/proxyRoutes';
 import { removeFromPath, SSLSecured } from '@/global/utils/proxyUtils';
+
+// Matches the limit Next.js puts on request bodies it parses itself.
+const REQUEST_BODY_LIMIT_BYTES = 1024 * 1024;
+
+const resends = new WeakMap<object, (authorization: string) => void>();
 
 const proxy = httpProxy.createProxyServer();
 proxy.on('proxyRes', (proxyResponse, req, res) => {
-	relayProxyResponse(proxyResponse, req as NextApiRequest, res as NextApiResponse).catch((error) =>
+	relayProxyResponse(proxyResponse, req as NextApiRequest, res as NextApiResponse, resends.get(req)).catch((error) =>
 		failProxyResponse(res as NextApiResponse, error, 'proxy.relay_failed'),
 	);
 });
 
 const { NEXT_PUBLIC_ARRANGER_API } = getConfig();
+const routes = buildProxyRoutes({ arrangerApi: NEXT_PUBLIC_ARRANGER_API });
 
-// You can export a config variable from any API route in Next.js.
-// We'll use this to disable the bodyParser, otherwise Next.js
-// would read and parse the entire request body before we
-// can forward the request to the API. By skipping the bodyParser,
-// we can just stream all requests through to the actual API.
+// The body is read raw rather than parsed, so it reaches the upstream byte for byte, and can be sent again after
+// a renewal.
 export const config = {
 	api: {
 		bodyParser: false,
@@ -40,26 +40,16 @@ export const config = {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-	let path = req.url;
-	let target = '';
-	if (req.url?.startsWith(INTERNAL_API_PROXY.PROTECTED_ARRANGER)) {
-		path = removeFromPath(req?.url, INTERNAL_API_PROXY.PROTECTED_ARRANGER);
-		target = NEXT_PUBLIC_ARRANGER_API;
-	} else if (req.url?.startsWith(INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT)) {
-		path = removeFromPath(req?.url, INTERNAL_API_PROXY.PROTECTED_EGO_APIKEY_ENDPOINT);
-		target = EGO_API_KEY_ENDPOINT;
-	} else if (req.url?.startsWith(INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT)) {
-		path = removeFromPath(req?.url, INTERNAL_API_PROXY.PROTECTED_EGO_API_SCOPES_ENDPOINT);
-		target = EGO_SCOPES_ENDPOINT;
-	} else if (req.url?.startsWith(INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT)) {
-		path = removeFromPath(req?.url, INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT);
-		target = KEYCLOAK_API_KEY_ENDPOINT;
-	} else if (req.url?.startsWith(INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_TOKEN_ENDPOINT)) {
-		path = removeFromPath(req?.url, INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_TOKEN_ENDPOINT);
-		target = KEYCLOAK_URL_TOKEN;
-	} else {
+	const route = findProxyRoute(req.url, routes);
+	if (!route) {
 		return res.status(404).end();
 	}
+	if (!isMethodAllowed(route, req.method)) {
+		res.setHeader('Allow', route.methods?.join(', ') ?? '');
+		return res.status(405).json({ error: 'method_not_allowed' });
+	}
+	const path = removeFromPath(req.url ?? '', route.prefix);
+	const target = route.target;
 	req.url = path;
 
 	const proxyAuthorization = await getProxyAuthorization(req, res);
@@ -70,24 +60,36 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		return res.status(503).json({ error: 'identity_provider_unavailable' });
 	}
 
-	console.info(`protected proxy - proxing to target:${target} path:${path}`);
-
-	if (proxyAuthorization.authorization) {
-		req.headers['Authorization'] = proxyAuthorization.authorization;
+	const body = await readRequestBody(req, REQUEST_BODY_LIMIT_BYTES).catch((error) => {
+		failProxyResponse(res, error, 'proxy.request_unreadable');
+		return null;
+	});
+	if (body === null) {
+		return;
+	}
+	if (body === undefined) {
+		return res.status(413).json({ error: 'request_too_large' });
 	}
 
-	// Don't forward cookies to the API:
-	req.headers.cookie = '';
+	console.info(`protected proxy - proxing to target:${target} path:${path}`);
 
-	proxy.web(
-		req,
-		res,
-		{
-			target,
-			changeOrigin: true,
-			secure: SSLSecured,
-			selfHandleResponse: true,
-		},
-		(error) => failProxyResponse(res, error, 'proxy.upstream_unreachable'),
-	);
+	const send = (authorization: string | undefined): void => {
+		req.headers = upstreamRequestHeaders(req.headers, authorization);
+		proxy.web(
+			req,
+			res,
+			{
+				buffer: Readable.from(body.length > 0 ? [body] : []),
+				changeOrigin: true,
+				secure: SSLSecured,
+				selfHandleResponse: true,
+				target,
+			},
+			(error) => failProxyResponse(res, error, 'proxy.upstream_unreachable'),
+		);
+	};
+	if (route.resend === 'safe') {
+		resends.set(req, send);
+	}
+	send(proxyAuthorization.authorization);
 }
