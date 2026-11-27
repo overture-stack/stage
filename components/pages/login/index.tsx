@@ -34,7 +34,10 @@ import providerMap from '../../../global/utils/providerTypeMap';
 import { ProviderType } from '../../../global/types';
 import { AUTH_PROVIDER, EXPLORER_PATH } from '@/global/utils/constants';
 
-const LoginButton = ({
+/**
+ * Starts sign-in through Keycloak, returning to the explorer afterwards. Disabled when no login path is given.
+ */
+export const LoginButton = ({
 	Icon,
 	title,
 	path,
@@ -50,14 +53,24 @@ const LoginButton = ({
 	};
 
 	return (
-		<a
-			href={'#'}
+		<button
+			type="button"
+			disabled={disabled}
 			onClick={handleLogin}
 			css={css`
+				display: inline;
+				margin: 0;
+				padding: 0;
+				background: none;
+				border: none;
+				font: inherit;
+				color: inherit;
+				text-align: inherit;
 				text-decoration: none;
+				cursor: ${disabled ? 'not-allowed' : 'pointer'};
 			`}
 		>
-			<div
+			<span
 				css={(theme) => css`
 					display: flex;
 					width: 225px;
@@ -101,8 +114,8 @@ const LoginButton = ({
 				>
 					{title}
 				</span>
-			</div>
-		</a>
+			</span>
+		</button>
 	);
 };
 
