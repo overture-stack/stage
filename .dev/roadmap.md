@@ -17,14 +17,14 @@ first, then study management (#225).
 - **Rework the user profile to read from Usher.** The profile must show a person their own access.
   Today's equivalent in the sibling portal derives that from JWT scope claims parsed in the browser,
   which Usher's design rules out: permissions arrive as a JWE the browser must never decrypt, so the
-  read goes through a server-side bridge. Stage has the server side to host one.
+  read goes through a server-side Bridge. Stage has the server side to host one.
 - **Add an access-management surface, consumed rather than built.** Usher ships this as a reusable
   UI package and Stage takes it as a dependency. Stage's requirements of that package, the reference
   implementation it is modelled on, and what is settled versus open: `.dev/docs/usher/access-management-ui.md`.
 - **Search as the signed-in person.** Built: the explorer sends a signed-in person's Arranger calls
   with their access token, so an ushered Arranger answers with what they may reach. Still open: the
   session check before a download, which waits for an Arranger release carrying the Safari download
-  fix, and an example environment file for the `stage-local` client. Plan:
+  fix. Plan:
   `.dev/docs/atlas/roadmap/explorer-identity.md`.
 - **Step-up for management calls.** When Usher's Controller answers 401 with
   `insufficient_user_authentication`, the person signs in again through Keycloak with its

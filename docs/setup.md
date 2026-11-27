@@ -161,11 +161,36 @@ After installation and configuration, verify that Stage is functioning correctly
    - Edit a value under `components/theme/` and save.
    - Expected result: The running server rebuilds and the change appears in the browser.
 
-:::note Authentication
+### Signing in through a shared Keycloak
 
-Login, the user profile page, and API key generation all require an identity provider, which the `dev-services` stack does not include. To exercise those flows, point `NEXT_PUBLIC_AUTH_PROVIDER` at a Keycloak instance you supply and complete the `NEXT_PUBLIC_KEYCLOAK_*` variables in `.env.schema`.
+Sign-in, the user profile page and API-key listing need an identity provider, which the `dev-services` stack does not include. Point a local Stage at a client your team registers in a shared development Keycloak, accepting sign-ins that return to `http://localhost:3000`. Because of that address, this setup runs on port `3000` rather than `3001`.
 
-:::
+1. Add these to your `.env`, replacing each placeholder. Take the client secret from your team's secret store, and never commit it:
+
+    ```
+    NEXTAUTH_URL=http://localhost:3000/api/auth
+    NEXT_PUBLIC_AUTH_PROVIDER=keycloak
+    NEXT_PUBLIC_KEYCLOAK_HOST=<your Keycloak address>
+    NEXT_PUBLIC_KEYCLOAK_REALM=<your realm>
+    NEXT_PUBLIC_KEYCLOAK_CLIENT_ID=<your-local-client-id>
+    KEYCLOAK_CLIENT_SECRET=<the client's secret>
+    SESSION_ENCRYPTION_SECRET=<output of openssl rand -base64 48>
+    ```
+
+2. Start the development server on port `3000`:
+
+    ```bash
+    npm run dev
+    ```
+
+3. Open `http://localhost:3000`, press **Log in**, and sign in with your account in that realm.
+   - Expected result: you return to the explorer signed in, and the explorer sends your searches through Stage's protected proxy with your access token.
+   - Troubleshooting:
+     - Stage stops at start-up naming a secret: set `KEYCLOAK_CLIENT_SECRET`, and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters.
+     - Keycloak reports an invalid redirect URI: the server is not on port `3000`, or `NEXTAUTH_URL` names another address.
+     - An Arranger that checks access answers 401: the client's access tokens must name that Arranger as an audience, which the client's audience mappers in Keycloak decide.
+
+What each secret requires, and what changing one costs: [Secrets](./secrets.md).
 
 :::info Need Help?
 If you encounter any issues or have questions about our API, please don't hesitate to reach out through our [**support page**](https://docs.overture.bio/community/support) or our [**discussion forum**](https://github.com/overture-stack/docs/discussions?discussions_q=).

@@ -18,7 +18,7 @@ package's design.
 
 | Stated as a constraint | What it actually was |
 | --- | --- |
-| Stage has a "browser-only client architecture" | One client-side session-validity check. Stage has a real server side and can host a bridge |
+| Stage has a "browser-only client architecture" | One client-side session-validity check. Stage has a real server side and can host a Bridge |
 | The package must take an Emotion theme object | Emotion is what Stage uses today and has decided to leave, for shadcn and Tailwind |
 | Lyric has a shadcn UI package to model this on | An open, unmerged pull request that may never land |
 

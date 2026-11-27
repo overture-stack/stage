@@ -22,7 +22,7 @@ The explorer has to send a signed-in person's Arranger calls with their access t
 | 3 | Key everything the explorer fetched to the subject | Create the fetcher per subject and route, and give `ArrangerDataProvider` a `key` of the subject, so its state remounts | After a sign-out broadcast from another tab, and after the session ends on its own, rows fetched while signed in are no longer shown, and the explorer loads again as anonymous with no errors and no reload |
 | 4 | Check the session before a download | Find where arranger-components submits the download form and whether Stage can intercept it; if not, wrap the export action | An ended session signs out and submits nothing |
 | 5 | Withhold `Access-Control-*` | `WITHHELD_HEADERS` in `global/utils/protectedProxyAuth.ts` | Added to the existing withheld-headers test |
-| 6 | Local configuration for the end-to-end run | An example environment file for the `stage-local` client, the dev realm and a local Arranger, with placeholders only | None |
+| 6 | Local configuration for the end-to-end run, with placeholders only | `docs/setup.md`, "Signing in through a shared Keycloak", used with overture-dev's `stage-local` client | None |
 
 Step 4 reads the session with `getSession()` right before the download form is submitted, and signs out instead of submitting when it has ended. The download form is arranger-components'; Stage needs a release carrying Arranger's fix for downloads in Safari.
 
@@ -34,9 +34,9 @@ No page change is needed to start. The explorer already shows row counts and row
 
 ## Watch during the run
 
-What the bridge answers, and what reaches the page, for:
+What the Bridge answers, and what reaches the page, for:
 
 - a refused identity: a 401 `invalid_token` should end the session through the forced renewal if Keycloak agrees; otherwise the proxy resends once with the renewed token, and only a second refusal reaches the page;
-- the mock controller being unreachable.
+- the mock Controller being unreachable.
 
 Both feed iMicroSeq portal-ui's port of this pattern, so record what the run shows in `session-layer.md`.

@@ -130,7 +130,7 @@ filtered to those matching one data type's affixes, then the affixes are strippe
 resource identifier. A separate exact-match scope per data type means administrator.
 
 **This is exactly the mechanism Usher's design rules out.** Under Usher, permissions arrive as a JWE
-that the browser must never hold or decrypt, so a profile view is built by a server-side bridge that
+that the browser must never hold or decrypt, so a profile view is built by a server-side Bridge that
 decrypts and renders, never by the browser inspecting its own token.
 
 **The port boundary sits between two files, and it is not where it first appears.** The parsing lives
@@ -145,8 +145,8 @@ under Usher.
 Two consequences for Stage:
 
 - Replacing the data source is the whole job; the view is not the problem. That read is Usher's first
-  open question in `profile-view.md`: either the bridge exchanges for its own audience, or the
-  controller grows a read endpoint for a principal's own state.
+  open question in `profile-view.md`: either the Bridge exchanges for its own audience, or the
+  Controller grows a read endpoint for a principal's own state.
 - Usher's positive-only rule applies: show what someone holds, never what they lack. The absence of
   a grant discloses that restricted data exists at all. Portal-ui already renders positive-only, but
   incidentally rather than as an enforced rule, since a token only carries scopes a person has.
@@ -214,7 +214,7 @@ So: Usher's endpoint owns what the data contains, the package owns what the rend
 guarantees in two places. Those rendering choices are easy to get independently wrong in two
 codebases, which is the actual argument for one package.
 
-**This also keeps the bridge on the host's side.** The host decrypts, because the host has the
+**This also keeps the Bridge on the host's side.** The host decrypts, because the host has the
 server side and the key. The package never sees a token.
 
 ## Open questions for Stage

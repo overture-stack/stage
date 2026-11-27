@@ -10,9 +10,9 @@ Every rule below applies to whatever replaces NextAuth, and each needs a test th
 
 ## Decided in Usher's design
 
-1. **The bridge exchanges the portal's Keycloak access token**, sent with each request to an ushered application. The controller accepts it only when its `aud` names that bridge's application. So a portal's Keycloak client needs an audience mapper naming every application it calls, and a missing mapper fails closed: those requests are refused.
-2. **What comes back never reaches the portal.** The exchange yields an Usher token, encrypted per application, living five minutes, cached by the bridge. The portal only ever handles Keycloak's tokens.
-3. **Revocation reaches an open session without the portal doing anything.** The controller pushes revocations, category changes, and sign-outs relayed from Keycloak's back-channel logout to every bridge, which drops the affected cached tokens. The worst case is the 30-second poll interval, not the token lifetime. A new grant can lag up to one Usher token lifetime.
+1. **The Bridge exchanges the portal's Keycloak access token**, sent with each request to an ushered application. The Controller accepts it only when its `aud` names that Bridge's application. So a portal's Keycloak client needs an audience mapper naming every application it calls, and a missing mapper fails closed: those requests are refused.
+2. **What comes back never reaches the portal.** The exchange yields an Usher token, encrypted per application, living five minutes, cached by the Bridge. The portal only ever handles Keycloak's tokens.
+3. **Revocation reaches an open session without the portal doing anything.** The Controller pushes revocations, category changes, and sign-outs relayed from Keycloak's back-channel logout to every Bridge, which drops the affected cached tokens. The worst case is the 30-second poll interval, not the token lifetime. A new grant can lag up to one Usher token lifetime.
 4. **A refused identity gets one answer.** An expired, invalid or revoked sign-in token is answered 401 with `WWW-Authenticate: Bearer error="invalid_token"`, and never served as anonymous. A portal must read that 401 as "this session's token is no good": refresh, or end the session and offer sign-in.
 5. **A token's lifetime is never lengthened to fit an operation.** EGO lengthened tokens for uploads, which gave every principal a long revocation window. A long upload is authorized as an operation of its own, with its own scope, revocable in flight. The shape of that credential is not settled.
 
@@ -39,10 +39,10 @@ Decided in #182 as rules for a portal's session layer, and adopted for Stage by 
 ## Open
 
 17. Whether Usher's realm requirements, the per-client audience mapper among them, join Overture's Keycloak deployment standard or ship as a module of Usher's own.
-18. Whether a portal registers for Keycloak's back-channel logout itself, beside Usher's controller. Usher relaying sign-outs to bridges covers enforcement. A portal with a server-side store (10) would also need it to end its own session at once, and nothing has designed that. So adopting 10 makes 18 Stage's question too.
+18. Whether a portal registers for Keycloak's back-channel logout itself, beside Usher's Controller. Usher relaying sign-outs to Bridges covers enforcement. A portal with a server-side store (10) would also need it to end its own session at once, and nothing has designed that. So adopting 10 makes 18 Stage's question too.
 
 ## Why getting this right in Stage matters beyond Stage
 
 The iMicroSeq plan moves portal-ui onto Stage's server-side pattern, with the refresh fixed. So Stage's session layer is becoming the template for the portal that will handle Indigenous health data. A defect left in Stage's pattern is one the port has to know to remove.
 
-**Renewal is the clearest case.** Once Usher's bridges validate tokens, a session layer that does not renew its five-minute tokens would let a signed-in person lose access to controlled data five minutes in while their session still looks healthy.
+**Renewal is the clearest case.** Once Usher's Bridges validate tokens, a session layer that does not renew its five-minute tokens would let a signed-in person lose access to controlled data five minutes in while their session still looks healthy.
