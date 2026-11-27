@@ -6,6 +6,7 @@ import { requestKeycloakTokens } from './keycloakUtils';
 import {
 	failProxyResponse,
 	getProxyAuthorization,
+	isFromPublicOrigin,
 	readRequestBody,
 	relayProxyResponse,
 	upstreamRequestHeaders,
@@ -379,6 +380,49 @@ describe('upstreamRequestHeaders', () => {
 			authorization: 'Bearer access-current',
 			'content-type': 'application/json',
 		});
+	});
+});
+
+describe('isFromPublicOrigin', () => {
+	const publicUrl = 'https://stage.example/api/auth';
+
+	it('accepts a GET without a body, whatever its Origin', () => {
+		expect(isFromPublicOrigin('GET', {}, publicUrl)).toBe(true);
+		expect(isFromPublicOrigin('GET', { origin: 'https://elsewhere.example' }, publicUrl)).toBe(true);
+	});
+
+	it("accepts a POST from Stage's public origin, whatever path the public URL carries", () => {
+		expect(isFromPublicOrigin('POST', { origin: 'https://stage.example' }, publicUrl)).toBe(true);
+	});
+
+	it('refuses a POST from another origin', () => {
+		expect(isFromPublicOrigin('POST', { origin: 'https://elsewhere.example' }, publicUrl)).toBe(false);
+	});
+
+	it('refuses a POST whose origin differs only in scheme or port', () => {
+		expect(isFromPublicOrigin('POST', { origin: 'http://stage.example' }, publicUrl)).toBe(false);
+		expect(isFromPublicOrigin('POST', { origin: 'https://stage.example:8443' }, publicUrl)).toBe(false);
+	});
+
+	it('refuses a POST with no Origin, or an Origin of null', () => {
+		expect(isFromPublicOrigin('POST', {}, publicUrl)).toBe(false);
+		expect(isFromPublicOrigin('POST', { origin: 'null' }, publicUrl)).toBe(false);
+	});
+
+	it('refuses a DELETE from another origin, though it has no body', () => {
+		expect(isFromPublicOrigin('DELETE', { origin: 'https://elsewhere.example' }, publicUrl)).toBe(false);
+	});
+
+	it('refuses a GET carrying a body from another origin', () => {
+		expect(
+			isFromPublicOrigin('GET', { 'content-length': '12', origin: 'https://elsewhere.example' }, publicUrl),
+		).toBe(false);
+		expect(isFromPublicOrigin('GET', { 'transfer-encoding': 'chunked' }, publicUrl)).toBe(false);
+	});
+
+	it("refuses every request needing the check when Stage's public URL is unknown or unreadable", () => {
+		expect(isFromPublicOrigin('POST', { origin: 'https://stage.example' }, '')).toBe(false);
+		expect(isFromPublicOrigin('POST', { origin: 'https://stage.example' }, 'not a url')).toBe(false);
 	});
 });
 

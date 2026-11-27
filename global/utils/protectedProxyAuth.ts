@@ -67,6 +67,36 @@ export const upstreamRequestHeaders = (
 	return authorization ? { ...kept, authorization } : kept;
 };
 
+const originOf = (url: string): string | undefined => {
+	try {
+		return new URL(url).origin;
+	} catch {
+		return undefined;
+	}
+};
+
+const hasBody = (headers: IncomingHttpHeaders): boolean =>
+	headers['transfer-encoding'] !== undefined || Number(headers['content-length'] ?? 0) > 0;
+
+/**
+ * Whether a request may go through the protected proxy as far as its origin is concerned. A request with a body,
+ * or any method other than GET and HEAD, must carry an `Origin` equal to the origin of Stage's public URL, so
+ * another site cannot have a signed-in person's browser make it. Without a readable public URL, no such request
+ * passes.
+ */
+export const isFromPublicOrigin = (
+	method: string | undefined,
+	headers: IncomingHttpHeaders,
+	publicUrl: string,
+): boolean => {
+	const needsCheck = !['GET', 'HEAD'].includes(method ?? '') || hasBody(headers);
+	if (!needsCheck) {
+		return true;
+	}
+	const publicOrigin = originOf(publicUrl);
+	return publicOrigin !== undefined && headers.origin === publicOrigin;
+};
+
 /**
  * Reads a request body whole, so the request can be sent upstream a second time. Resolves to undefined when the
  * body is larger than `limitBytes`, having read it to the end so the connection can still carry an answer.
@@ -87,7 +117,8 @@ export const readRequestBody = async (
 	return size.bytes <= limitBytes ? Buffer.concat(chunks) : undefined;
 };
 
-const logProxyEvent = (fields: { event: string; outcome: string; reason: string }): void => {
+/** Logs one protected-proxy event to the server log as structured JSON, with a timestamp. */
+export const logProxyEvent = (fields: { event: string; outcome: string; reason: string }): void => {
 	console.error(JSON.stringify({ ...fields, timestamp: new Date().toISOString() }));
 };
 

@@ -7,6 +7,8 @@ import {
 	answerSessionEnded,
 	failProxyResponse,
 	getProxyAuthorization,
+	isFromPublicOrigin,
+	logProxyEvent,
 	readRequestBody,
 	relayProxyResponse,
 	upstreamRequestHeaders,
@@ -26,7 +28,7 @@ proxy.on('proxyRes', (proxyResponse, req, res) => {
 	);
 });
 
-const { NEXT_PUBLIC_ARRANGER_API } = getConfig();
+const { NEXT_PUBLIC_ARRANGER_API, NEXTAUTH_PUBLIC_URL } = getConfig();
 const routes = buildProxyRoutes({ arrangerApi: NEXT_PUBLIC_ARRANGER_API });
 
 // The body is read raw rather than parsed, so it reaches the upstream byte for byte, and can be sent again after
@@ -47,6 +49,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (!isMethodAllowed(route, req.method)) {
 		res.setHeader('Allow', route.methods?.join(', ') ?? '');
 		return res.status(405).json({ error: 'method_not_allowed' });
+	}
+	if (!isFromPublicOrigin(req.method, req.headers, NEXTAUTH_PUBLIC_URL)) {
+		logProxyEvent({
+			event: 'proxy.origin_refused',
+			outcome: 'refused',
+			reason: NEXTAUTH_PUBLIC_URL ? 'origin_mismatch' : 'public_url_missing',
+		});
+		return res.status(403).json({ error: 'origin_not_allowed' });
 	}
 	const path = removeFromPath(req.url ?? '', route.prefix);
 	const target = route.target;

@@ -20,6 +20,14 @@ These changes apply to deployments with `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`. De
 
 **What to do:** nothing in Stage's configuration restores it. API tokens for Keycloak deployments return with Overture's access-control service, Usher. Meanwhile, revoke any token you no longer need from the same page. Deployments that issue API tokens through Stage should stay on EGO, or on Stage 1.1, until then.
 
+### NEXTAUTH_URL's origin must be the one people use {#public-origin}
+
+**What changed:** the protected proxy forwards a request with a body, or any method other than GET and HEAD, only when its `Origin` matches the origin of `NEXTAUTH_URL`. Other requests are answered 403 `origin_not_allowed`. `NEXTAUTH_URL_INTERNAL` is not used for this check.
+
+**How to tell you are affected:** signed in, searches and downloads fail with 403, and the server log shows `proxy.origin_refused`. A reason of `origin_mismatch` means `NEXTAUTH_URL` names a different scheme, host or port than the browser's address bar; `public_url_missing` means it is unset.
+
+**What to do:** set `NEXTAUTH_URL` so its origin (scheme, host and port) is the one people open Stage at, such as `https://portal.example.org/api/auth`. Set `NEXTAUTH_URL_INTERNAL` separately if Stage's server reaches itself at a different address.
+
 ### Signed-in sessions end after 30 minutes idle {#session-idle-limit}
 
 **What changed:** a signed-in session ends after 30 minutes without activity, matching Keycloak's default session idle limit; it was one hour. Stage also renews Keycloak tokens on the server while the session is in use, and ends the session when Keycloak no longer accepts it.

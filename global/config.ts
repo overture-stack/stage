@@ -35,6 +35,7 @@ export const getConfig = () => {
 	return {
 		ACCESSTOKEN_ENCRYPTION_SECRET: process.env.ACCESSTOKEN_ENCRYPTION_SECRET || 'super_secret',
 		KEYCLOAK_CLIENT_SECRET: process.env.KEYCLOAK_CLIENT_SECRET || '',
+		NEXTAUTH_PUBLIC_URL: process.env.NEXTAUTH_URL || '',
 		NEXTAUTH_URL: process.env.NEXTAUTH_URL_INTERNAL || process.env.NEXTAUTH_URL || '',
 		NEXT_PUBLIC_ADMIN_EMAIL: publicConfig.NEXT_PUBLIC_ADMIN_EMAIL,
 		NEXT_PUBLIC_ARRANGER_API: publicConfig.NEXT_PUBLIC_ARRANGER_API || 'http://localhost:5050',
@@ -63,6 +64,7 @@ export const getConfig = () => {
 	} as {
 		ACCESSTOKEN_ENCRYPTION_SECRET: string;
 		KEYCLOAK_CLIENT_SECRET: string;
+		NEXTAUTH_PUBLIC_URL: string;
 		NEXTAUTH_URL: string;
 		NEXT_PUBLIC_ADMIN_EMAIL: string;
 		NEXT_PUBLIC_AUTH_PROVIDER: string;
