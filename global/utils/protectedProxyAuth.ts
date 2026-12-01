@@ -170,12 +170,32 @@ const WITHHELD_HEADERS = [
 	SESSION_ENDED_HEADER,
 ];
 
-const relayableHeaders = (headers: IncomingHttpHeaders): Array<[string, string | string[]]> => {
+// A Bearer challenge, which no browser answers with a sign-in prompt of its own, unlike a Basic or Digest one.
+const isBearerChallenge = (value: string | string[] | undefined): boolean =>
+	typeof value === 'string' && /^bearer(\s|$)/i.test(value.trim());
+
+/**
+ * Whether an upstream answer is a step-up refusal: a 401 whose Bearer challenge carries RFC 9470's
+ * `insufficient_user_authentication`. Renewing the session cannot answer it, since a renewed token keeps the
+ * level the person signed in at.
+ */
+export const isStepUpRefusal = (statusCode: number | undefined, headers: IncomingHttpHeaders): boolean =>
+	statusCode === 401 &&
+	isBearerChallenge(headers['www-authenticate']) &&
+	/error\s*=\s*"?insufficient_user_authentication"?/i.test(String(headers['www-authenticate']));
+
+const relayableHeaders = (
+	headers: IncomingHttpHeaders,
+	relayBearerChallenge: boolean,
+): Array<[string, string | string[]]> => {
 	const namedByConnection = String(headers.connection ?? '')
 		.split(',')
 		.map((name) => name.trim().toLowerCase())
 		.filter((name) => name.length > 0);
 	const withheld = new Set([...WITHHELD_HEADERS, ...namedByConnection]);
+	if (relayBearerChallenge && isBearerChallenge(headers['www-authenticate'])) {
+		withheld.delete('www-authenticate');
+	}
 	return Object.entries(headers).filter(
 		(entry): entry is [string, string | string[]] =>
 			entry[1] !== undefined && // a header with no value has nothing to relay, and setHeader rejects undefined
@@ -199,20 +219,26 @@ const renewedAuthorization = (req: NextApiRequest, sentAccessToken: string | und
 
 /**
  * Relays an upstream response to the page, without connection-level headers, cookies or authentication
- * challenges. When the upstream answers 401 to a request sent with a Keycloak access token, the session is
- * renewed first, so Keycloak decides at once whether it goes on. If Keycloak has ended it, the page gets the
- * proxy's own 401 `session_ended` instead of the upstream's answer. If the renewal gave a new access token, the
- * request is sent once more with it through `resend`, and whatever the upstream answers that time is relayed.
+ * challenges; with `relayBearerChallenge`, an upstream Bearer challenge reaches the page. When the upstream
+ * answers 401 to a request sent with a Keycloak access token, the session is renewed first, so Keycloak decides
+ * at once whether it goes on. If Keycloak has ended it, the page gets the proxy's own 401 `session_ended` instead
+ * of the upstream's answer. If the renewal gave a new access token, the request is sent once more with it through
+ * `resend`, and whatever the upstream answers that time is relayed. A step-up refusal is relayed at once, since no
+ * renewal can answer it.
  */
 export const relayProxyResponse = async (
 	proxyResponse: IncomingMessage,
 	req: NextApiRequest,
 	res: NextApiResponse,
 	resend?: (authorization: string) => void,
+	{ relayBearerChallenge = false }: { relayBearerChallenge?: boolean } = {},
 ): Promise<void> => {
 	const sentAccessToken = keycloakForwardedTokens.get(req);
 	const isUpstreamRejection =
-		proxyResponse.statusCode === 401 && sentAccessToken !== undefined && !resentRequests.has(req);
+		proxyResponse.statusCode === 401 &&
+		sentAccessToken !== undefined &&
+		!resentRequests.has(req) &&
+		!isStepUpRefusal(proxyResponse.statusCode, proxyResponse.headers);
 	const hasSessionEnded = isUpstreamRejection && (await renewAfterRejection(req, res));
 	if (hasSessionEnded) {
 		proxyResponse.resume();
@@ -228,7 +254,7 @@ export const relayProxyResponse = async (
 	}
 
 	res.statusCode = proxyResponse.statusCode ?? 502;
-	relayableHeaders(proxyResponse.headers).forEach(([name, value]) => res.setHeader(name, value));
+	relayableHeaders(proxyResponse.headers, relayBearerChallenge).forEach(([name, value]) => res.setHeader(name, value));
 	pipeline(proxyResponse, res, (error) => {
 		if (error) {
 			logProxyEvent({ event: 'proxy.relay_interrupted', outcome: 'failure', reason: describeError(error) });

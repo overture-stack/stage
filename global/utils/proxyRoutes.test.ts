@@ -46,3 +46,33 @@ describe('isMethodAllowed', () => {
 		expect(arranger && isMethodAllowed(arranger, 'POST')).toBe(true);
 	});
 });
+
+describe('the Usher Management API route', () => {
+	const withManagement = buildProxyRoutes({
+		arrangerApi: 'http://arranger.test',
+		usherManagementApi: 'http://controller.test',
+	});
+	const management = findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, withManagement);
+
+	it('exists only when the Management API address is configured', () => {
+		expect(findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, routes)).toBeUndefined();
+		expect(management?.target).toBe('http://controller.test');
+	});
+
+	it('sends each request once, with the management credential, and lets a Bearer challenge reach the page', () => {
+		expect(management?.resend).toBe('never');
+		expect(management?.credential).toBe('management');
+		expect(management?.relayBearerChallenge).toBe(true);
+	});
+
+	it("checks each request against the contract's operations", () => {
+		expect(management?.checkOperation?.('admin/audit', 'GET')).toEqual({ allowed: true });
+		expect(management?.checkOperation?.('exchange', 'POST')).toEqual({ allowed: false, status: 404 });
+	});
+
+	it('leaves the other routes on the session credential, with no challenge relayed', () => {
+		const others = withManagement.filter((route) => route !== management);
+
+		expect(others.every((route) => route.credential === 'session' && !route.relayBearerChallenge)).toBe(true);
+	});
+});

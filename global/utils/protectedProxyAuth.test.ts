@@ -7,6 +7,7 @@ import {
 	failProxyResponse,
 	getProxyAuthorization,
 	isFromPublicOrigin,
+	isStepUpRefusal,
 	readRequestBody,
 	relayProxyResponse,
 	upstreamRequestHeaders,
@@ -320,6 +321,76 @@ describe('relayProxyResponse', () => {
 		expect(res.headers).toEqual({ 'content-type': 'text/plain' });
 	});
 
+	it('withholds a Bearer challenge on a route that does not relay challenges', async () => {
+		mockedGetServerSession.mockResolvedValue(null);
+		const req = request();
+		const res = pageResponse();
+		await getProxyAuthorization(req, res);
+
+		await relayProxyResponse(upstreamResponse(401, { 'www-authenticate': 'Bearer error="invalid_token"' }), req, res);
+
+		expect(res.headers).not.toHaveProperty('www-authenticate');
+	});
+
+	it('relays a Bearer challenge, and only a Bearer one, on a route that relays challenges', async () => {
+		mockedGetServerSession.mockResolvedValue(null);
+		const bearerReq = request();
+		const bearerRes = pageResponse();
+		const basicReq = request();
+		const basicRes = pageResponse();
+		await getProxyAuthorization(bearerReq, bearerRes);
+		await getProxyAuthorization(basicReq, basicRes);
+
+		await relayProxyResponse(
+			upstreamResponse(401, { 'www-authenticate': 'Bearer error="invalid_token"' }),
+			bearerReq,
+			bearerRes,
+			undefined,
+			{ relayBearerChallenge: true },
+		);
+		await relayProxyResponse(
+			upstreamResponse(401, { 'www-authenticate': 'Basic realm="upstream"' }),
+			basicReq,
+			basicRes,
+			undefined,
+			{ relayBearerChallenge: true },
+		);
+
+		expect(bearerRes.headers['www-authenticate']).toBe('Bearer error="invalid_token"');
+		expect(basicRes.headers).not.toHaveProperty('www-authenticate');
+	});
+
+	it('relays a step-up refusal at once, with its challenge, renewing nothing and resending nothing', async () => {
+		const challenge = 'Bearer error="insufficient_user_authentication", acr_values="confirmation", max_age=300';
+		const { req, res } = await forwardedWithKeycloak();
+		const resend = jest.fn();
+
+		await relayProxyResponse(upstreamResponse(401, { 'www-authenticate': challenge }), req, res, resend, {
+			relayBearerChallenge: true,
+		});
+
+		expect(mockedRequestTokens).not.toHaveBeenCalled();
+		expect(resend).not.toHaveBeenCalled();
+		expect(res.statusCode).toBe(401);
+		expect(res.headers['www-authenticate']).toBe(challenge);
+	});
+
+	it('still renews after a 401 whose challenge is not a step-up refusal', async () => {
+		mockedRequestTokens.mockResolvedValue({ ok: true, tokens: { access_token: 'access-renewed', expires_in: 300 } });
+		const { req, res } = await forwardedWithKeycloak();
+
+		await relayProxyResponse(
+			upstreamResponse(401, { 'www-authenticate': 'Bearer error="invalid_token"' }),
+			req,
+			res,
+			undefined,
+			{ relayBearerChallenge: true },
+		);
+
+		expect(mockedRequestTokens).toHaveBeenCalledTimes(1);
+		expect(res.statusCode).toBe(401);
+	});
+
 	it('closes the page response when the upstream fails partway through its body', async () => {
 		mockedGetServerSession.mockResolvedValue(null);
 		const errorLog = jest.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -511,5 +582,20 @@ describe('failProxyResponse', () => {
 		expect(errorLog.mock.calls.map(([line]) => JSON.parse(line))).toContainEqual(
 			expect.objectContaining({ event: 'proxy.upstream_unreachable', outcome: 'failure', reason: 'ECONNREFUSED' }),
 		);
+	});
+});
+
+describe('isStepUpRefusal', () => {
+	it('recognizes a 401 whose Bearer challenge asks for a higher sign-in level', () => {
+		expect(
+			isStepUpRefusal(401, { 'www-authenticate': 'Bearer error="insufficient_user_authentication", max_age=0' }),
+		).toBe(true);
+	});
+
+	it('recognizes nothing else as one', () => {
+		expect(isStepUpRefusal(401, { 'www-authenticate': 'Bearer error="invalid_token"' })).toBe(false);
+		expect(isStepUpRefusal(403, { 'www-authenticate': 'Bearer error="insufficient_user_authentication"' })).toBe(false);
+		expect(isStepUpRefusal(401, { 'www-authenticate': 'Basic error="insufficient_user_authentication"' })).toBe(false);
+		expect(isStepUpRefusal(401, {})).toBe(false);
 	});
 });

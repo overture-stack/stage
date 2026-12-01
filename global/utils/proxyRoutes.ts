@@ -1,4 +1,5 @@
 import { INTERNAL_API_PROXY, KEYCLOAK_API_KEY_ENDPOINT } from './constants';
+import { checkManagementOperation, OperationCheck } from './usherManagementOperations';
 
 /**
  * How the protected proxy handles requests under one path prefix. `resend` is `safe` only where sending a request
@@ -6,24 +7,51 @@ import { INTERNAL_API_PROXY, KEYCLOAK_API_KEY_ENDPOINT } from './constants';
  * creating an API key. `methods`, when present, lists the only methods forwarded.
  */
 export type ProxyRoute = {
+	/** Decides from the path below the prefix and the method together, in place of `methods`. */
+	checkOperation?: (path: string, method: string | undefined) => OperationCheck;
+	/** How the person's credential for the upstream is obtained. */
+	credential: 'management' | 'session';
 	methods?: string[];
 	prefix: string;
+	/** Lets the upstream's Bearer `WWW-Authenticate` challenge reach the page. */
+	relayBearerChallenge?: boolean;
 	resend: 'never' | 'safe';
 	target: string;
 };
 
 /**
  * The protected proxy's routes. Keycloak's token endpoint has none: the page never obtains a token. Keycloak API
- * keys can be listed and revoked but not created, until API keys return with Usher's integration.
+ * keys can be listed and revoked but not created. The Usher Management API route exists only when
+ * `USHER_MANAGEMENT_API_URL` is set. It forwards only operations listed in the Controller's contract, and sends each
+ * request once.
  */
-export const buildProxyRoutes = ({ arrangerApi }: { arrangerApi: string }): ProxyRoute[] => [
-	{ prefix: INTERNAL_API_PROXY.PROTECTED_ARRANGER, resend: 'safe', target: arrangerApi },
+export const buildProxyRoutes = ({
+	arrangerApi,
+	usherManagementApi = '',
+}: {
+	arrangerApi: string;
+	usherManagementApi?: string;
+}): ProxyRoute[] => [
+	{ credential: 'session', prefix: INTERNAL_API_PROXY.PROTECTED_ARRANGER, resend: 'safe', target: arrangerApi },
 	{
+		credential: 'session',
 		methods: ['DELETE', 'GET'],
 		prefix: INTERNAL_API_PROXY.PROTECTED_KEYCLOAK_APIKEY_ENDPOINT,
 		resend: 'never',
 		target: KEYCLOAK_API_KEY_ENDPOINT,
 	},
+	...(usherManagementApi
+		? [
+				{
+					checkOperation: checkManagementOperation,
+					credential: 'management' as const,
+					prefix: INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT,
+					relayBearerChallenge: true,
+					resend: 'never' as const,
+					target: usherManagementApi,
+				},
+			]
+		: []),
 ];
 
 /** The route whose prefix starts `url`, or undefined when the proxy forwards nothing there. */
