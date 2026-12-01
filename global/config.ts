@@ -54,6 +54,7 @@ export const getConfig = () => {
 			process.env.SESSION_IDLE_TIMEOUT_SECONDS,
 			DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
 		),
+		USHER_MANAGEMENT_API_URL: process.env.USHER_MANAGEMENT_API_URL || '',
 	} as {
 		KEYCLOAK_CLIENT_SECRET: string;
 		NEXTAUTH_PUBLIC_URL: string;
@@ -73,5 +74,6 @@ export const getConfig = () => {
 		NEXT_PUBLIC_UI_VERSION: string;
 		SESSION_ENCRYPTION_SECRET: string;
 		SESSION_IDLE_TIMEOUT_SECONDS: number;
+		USHER_MANAGEMENT_API_URL: string;
 	};
 };

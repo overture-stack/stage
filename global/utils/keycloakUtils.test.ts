@@ -1,4 +1,4 @@
-import { endKeycloakSession, requestKeycloakTokens } from './keycloakUtils';
+import { endKeycloakSession, requestKeycloakTokens, revokeKeycloakRefreshToken } from './keycloakUtils';
 
 const fetchMock = jest.fn();
 
@@ -41,7 +41,11 @@ describe('requestKeycloakTokens', () => {
 	it('treats invalid_grant as a refusal, since the refresh token is no longer good', async () => {
 		fetchMock.mockResolvedValue(keycloakAnswer(400, { error: 'invalid_grant' }));
 
-		expect(await requestKeycloakTokens('refresh-1')).toEqual({ ok: false, outcome: 'refused', reason: 'invalid_grant' });
+		expect(await requestKeycloakTokens('refresh-1')).toEqual({
+			ok: false,
+			outcome: 'refused',
+			reason: 'invalid_grant',
+		});
 	});
 
 	it("treats a rejection of Stage's own client credentials as Keycloak being unavailable, not as the session ending", async () => {
@@ -101,5 +105,23 @@ describe('endKeycloakSession', () => {
 		await endKeycloakSession('refresh-1');
 
 		expect(fetchMock.mock.calls[0][1].signal).toBeInstanceOf(AbortSignal);
+	});
+});
+
+describe('revokeKeycloakRefreshToken', () => {
+	it("revokes the refresh token with the client's credentials", async () => {
+		fetchMock.mockResolvedValue(keycloakAnswer(200));
+
+		expect(await revokeKeycloakRefreshToken('refresh-1')).toEqual({ ok: true });
+		expect(fetchMock.mock.calls[0][0]).toMatch(/\/protocol\/openid-connect\/revoke$/);
+		expect(sentForm().get('token')).toBe('refresh-1');
+		expect(sentForm().get('token_type_hint')).toBe('refresh_token');
+		expect(sentForm().get('client_secret')).toBe('client-secret');
+	});
+
+	it("returns Keycloak's reason when it refuses", async () => {
+		fetchMock.mockResolvedValue(keycloakAnswer(400, { error: 'unsupported_token_type' }));
+
+		expect(await revokeKeycloakRefreshToken('refresh-1')).toEqual({ ok: false, reason: 'unsupported_token_type' });
 	});
 });
