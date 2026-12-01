@@ -28,6 +28,7 @@ const { NEXT_PUBLIC_KEYCLOAK_HOST, NEXT_PUBLIC_KEYCLOAK_REALM } = getConfig();
 export const EXPLORER_PATH = '/explorer';
 export const USER_PATH = '/user';
 export const LOGIN_PATH = '/login';
+export const MANAGE_PATH = '/manage';
 
 // external docs links
 export const HELP_URL = 'https://github.com/overture-stack/stage/issues/new/choose';

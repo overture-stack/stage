@@ -30,7 +30,7 @@ import useAuthContext from '../global/hooks/useAuthContext';
 import { UserWithId } from '../global/types';
 import { InternalLink as Link } from './Link';
 import { useRouter } from 'next/router';
-import { AUTH_PROVIDER, USER_PATH } from '../global/utils/constants';
+import { AUTH_PROVIDER, MANAGE_PATH, USER_PATH } from '../global/utils/constants';
 import { getConfig } from '@/global/config';
 
 const getDisplayName = (user?: UserWithId) => {
@@ -99,7 +99,10 @@ const UserDropdown = () => {
 	const node: any = useRef();
 	const router = useRouter();
 	const theme = useTheme();
-	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
+	const { NEXT_PUBLIC_AUTH_PROVIDER, NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED } = getConfig();
+	// Offered to everyone signed in: the list shows only what each person may manage, so it discloses nothing.
+	const offersManagement =
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED && NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK;
 
 	const handleClickOutside = (e: any) => {
 		if (node.current.contains(e.target)) {
@@ -189,6 +192,13 @@ const UserDropdown = () => {
 							<StyledListLink>Profile & Token</StyledListLink>
 						</Link>
 					</li>
+					{offersManagement && (
+						<li>
+							<Link path={MANAGE_PATH}>
+								<StyledListLink>Manage access</StyledListLink>
+							</Link>
+						</li>
+					)}
 					<li>
 						<StyledListLink onClick={handleLogout}>Logout</StyledListLink>
 					</li>

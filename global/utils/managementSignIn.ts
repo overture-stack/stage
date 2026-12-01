@@ -33,6 +33,7 @@ import {
 	MANAGEMENT_SIGN_IN_ROUTES_PATH,
 	ManagementSignInLevel,
 } from './managementSignInUrl';
+import { processWide } from './processWide';
 
 /**
  * The scope a management sign-in requests. In Keycloak it is an optional client scope that adds Usher's Controller
@@ -387,11 +388,13 @@ export const getManagementOidcClient = (): Promise<ManagementOidcClient> => {
 };
 
 /** This process's management sign-ins in progress. */
-export const pendingSignIns: PendingSignIns = createPendingSignIns({
-	lifetimeMs: MANAGEMENT_SIGN_IN_LIFETIME_MS,
-	maxPerSession: MAX_PENDING_SIGN_INS_PER_SESSION,
-	nowMs: () => Date.now(),
-});
+export const pendingSignIns: PendingSignIns = processWide('pendingSignIns', () =>
+	createPendingSignIns({
+		lifetimeMs: MANAGEMENT_SIGN_IN_LIFETIME_MS,
+		maxPerSession: MAX_PENDING_SIGN_INS_PER_SESSION,
+		nowMs: () => Date.now(),
+	}),
+);
 
 /** Stage's public origin, which every `returnTo` must name. */
 export const publicOrigin = (): string => new URL(getConfig().NEXTAUTH_PUBLIC_URL).origin;

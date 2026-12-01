@@ -58,6 +58,8 @@ const nextConfig = withPlugins([withTranspileModules], {
 		NEXT_PUBLIC_LAB_NAME: process.env.NEXT_PUBLIC_LAB_NAME,
 		NEXT_PUBLIC_LOGO_FILENAME: process.env.NEXT_PUBLIC_LOGO_FILENAME,
 		NEXT_PUBLIC_UI_VERSION: process.env.npm_package_version,
+		// Whether access management is offered, never the Management API's address, which stays on the server.
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: process.env.USHER_MANAGEMENT_API_URL ? 'true' : '',
 	},
 	assetPrefix: process.env.ASSET_PREFIX || '',
 	optimizeFonts: false,
