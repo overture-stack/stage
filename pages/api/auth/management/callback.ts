@@ -22,11 +22,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 
+import { appendSetCookie } from '@/global/utils/appendSetCookie';
 import { getAuthOptions, getRequestManagementSession } from '@/global/utils/authOptions';
 import { managementSessions } from '@/global/utils/managementSessions';
 import {
 	completeManagementSignIn,
 	getManagementOidcClient,
+	isIssuedStateShape,
 	logManagementSignInEvent,
 	managementRedirectUri,
 	pendingSignIns,
@@ -44,9 +46,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		res.setHeader('Allow', 'GET');
 		return res.status(405).end();
 	}
+	const { state } = req.query;
+	if (!isIssuedStateShape(state)) {
+		logManagementSignInEvent({ event: 'management.sign_in_failed', outcome: 'failure', reason: 'malformed_state' });
+		return res.status(400).json({ error: 'sign_in_not_completed' });
+	}
 	await getServerSession(req, res, getAuthOptions(req));
 	const managementSession = getRequestManagementSession(req);
-	const state = typeof req.query.state === 'string' ? req.query.state : undefined;
 
 	const client = await getManagementOidcClient().catch(() => undefined);
 	if (!client) {
@@ -62,7 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		redirectUri: managementRedirectUri(),
 		sessions: managementSessions,
 	});
-	const clearMarker = state === undefined ? [] : [signInMarkerCookie(state, 'clear')];
+	const clearMarker = signInMarkerCookie(state, 'clear');
 
 	if (outcome.status === 'completed') {
 		logManagementSignInEvent({
@@ -70,7 +76,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 			outcome: 'success',
 			subject: managementSession?.subject,
 		});
-		res.setHeader('Set-Cookie', clearMarker);
+		appendSetCookie(res, [clearMarker]);
 		return res.redirect(302, outcome.returnTo);
 	}
 	if (outcome.status === 'restart' && managementSession) {
@@ -81,7 +87,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 			request: outcome.request,
 			silent: false,
 		});
-		res.setHeader('Set-Cookie', [...clearMarker, signInMarkerCookie(restarted.state, 'set')]);
+		appendSetCookie(res, [clearMarker, signInMarkerCookie(restarted.state, 'set')]);
 		return res.redirect(302, restarted.authorizationUrl);
 	}
 
@@ -92,7 +98,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		reason,
 		subject: managementSession?.subject,
 	});
-	res.setHeader('Set-Cookie', clearMarker);
+	appendSetCookie(res, [clearMarker]);
 	return outcome.status === 'failed'
 		? res.redirect(302, outcome.returnTo)
 		: res.status(400).json({ error: 'sign_in_not_completed' });

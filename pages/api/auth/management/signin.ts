@@ -22,6 +22,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 
+import { appendSetCookie } from '@/global/utils/appendSetCookie';
 import { getAuthOptions, getRequestManagementSession } from '@/global/utils/authOptions';
 import { managementSessions } from '@/global/utils/managementSessions';
 import {
@@ -64,6 +65,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 		request: parsed.request,
 		silent: parsed.request.acrValues === undefined,
 	});
-	res.setHeader('Set-Cookie', signInMarkerCookie(state, 'set'));
+	appendSetCookie(res, [signInMarkerCookie(state, 'set')]);
 	return res.redirect(302, authorizationUrl);
 }

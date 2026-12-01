@@ -23,6 +23,7 @@ import { getConfig } from '@/global/config';
 
 import type { KeycloakTokenResponse, TokenRequestResult } from './keycloakRenewal';
 import { endKeycloakSession, requestKeycloakTokens, revokeKeycloakRefreshToken } from './keycloakUtils';
+import { processWide } from './processWide';
 
 /** The tokens of one management sign-in, kept on the server and sent only to Usher's Management API. */
 export type ManagementTokens = {
@@ -256,12 +257,14 @@ const MANAGEMENT_SIGN_IN_FAILURE_LIFETIME_MS = 15 * 60 * 1000;
 const MANAGEMENT_RENEWAL_MARGIN_MS = 60 * 1000;
 
 /** This process's management sessions. */
-export const managementSessions: ManagementSessionStore = createManagementSessionStore({
-	endSession: endKeycloakSession,
-	failureLifetimeMs: MANAGEMENT_SIGN_IN_FAILURE_LIFETIME_MS,
-	idleLimitMs: getConfig().SESSION_IDLE_TIMEOUT_SECONDS * 1000,
-	nowMs: () => Date.now(),
-	renew: requestKeycloakTokens,
-	renewalMarginMs: MANAGEMENT_RENEWAL_MARGIN_MS,
-	revoke: revokeKeycloakRefreshToken,
-});
+export const managementSessions: ManagementSessionStore = processWide('managementSessions', () =>
+	createManagementSessionStore({
+		endSession: endKeycloakSession,
+		failureLifetimeMs: MANAGEMENT_SIGN_IN_FAILURE_LIFETIME_MS,
+		idleLimitMs: getConfig().SESSION_IDLE_TIMEOUT_SECONDS * 1000,
+		nowMs: () => Date.now(),
+		renew: requestKeycloakTokens,
+		renewalMarginMs: MANAGEMENT_RENEWAL_MARGIN_MS,
+		revoke: revokeKeycloakRefreshToken,
+	}),
+);

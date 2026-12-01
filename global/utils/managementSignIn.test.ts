@@ -1,18 +1,23 @@
-import { errors } from 'openid-client';
+import { errors, generators } from 'openid-client';
+
+import * as config from '@/global/config';
 
 import {
 	completeManagementSignIn,
 	createPendingSignIns,
+	isIssuedStateShape,
 	ManagementOidcClient,
 	MANAGEMENT_SIGN_IN_LIFETIME_MS,
 	parseSignInRequest,
 	safeReturnPath,
+	signInMarkerCookie,
 	startManagementSignIn,
 	USHER_MANAGEMENT_SCOPE,
 } from './managementSignIn';
+import { MANAGEMENT_CALLBACK_PATH, MANAGEMENT_SIGN_IN_PATH } from './managementSignInUrl';
 
 const ORIGIN = 'https://stage.example';
-const REDIRECT_URI = `${ORIGIN}/api/management/callback`;
+const REDIRECT_URI = `${ORIGIN}/api/auth/management/callback`;
 const SESSION = { id: 'management-session-1', subject: 'user-1' };
 
 const tokenSet = (overrides: { acr?: string; sub?: string; [field: string]: unknown } = {}) => {
@@ -107,6 +112,10 @@ describe('safeReturnPath', () => {
 		['https://evil.example/admin'],
 		['javascript:alert(1)'],
 		['http://stage.example/admin'],
+		// Same-origin values whose path starts with `//`, which a browser reads as another host.
+		['/.//evil.example'],
+		['/x/..//evil.example'],
+		[`${ORIGIN}//evil.example`],
 	])('replaces %s, which names another origin, with /', (returnTo) => {
 		expect(safeReturnPath(returnTo, ORIGIN)).toBe('/');
 	});
@@ -114,6 +123,22 @@ describe('safeReturnPath', () => {
 	it('replaces a missing or repeated value with /', () => {
 		expect(safeReturnPath(undefined, ORIGIN)).toBe('/');
 		expect(safeReturnPath(['/a', '/b'], ORIGIN)).toBe('/');
+	});
+});
+
+describe('isIssuedStateShape', () => {
+	it('accepts the state Stage issues', () => {
+		expect(isIssuedStateShape(generators.state())).toBe(true);
+	});
+
+	it.each([
+		['a cookie attribute', 'abcdefghijklmnop;Path=/'],
+		['a line break', 'abcdefghijklmnop\r\nX-Injected: 1'],
+		['a value too short to be issued', 'abc'],
+		['a repeated value', ['abcdefghijklmnop', 'qrstuvwxyzabcdef']],
+		['no value', undefined],
+	])('refuses %s', (_, state) => {
+		expect(isIssuedStateShape(state)).toBe(false);
 	});
 });
 
@@ -402,5 +427,26 @@ describe('completeManagementSignIn', () => {
 		oidc.callback.mockResolvedValue(tokenSet({ acr: 'confirmation' }));
 
 		expect(await complete(state)).toMatchObject({ status: 'completed' });
+	});
+});
+
+describe('signInMarkerCookie', () => {
+	beforeEach(() => {
+		jest
+			.spyOn(config, 'getConfig')
+			.mockReturnValue({ NEXTAUTH_PUBLIC_URL: ORIGIN } as ReturnType<typeof config.getConfig>);
+	});
+	afterEach(() => jest.restoreAllMocks());
+
+	it('reaches both management sign-in routes, so the callback can find the browser that started the sign-in', () => {
+		const cookiePath = signInMarkerCookie('state-1', 'set')
+			.split('; ')
+			.find((attribute) => attribute.startsWith('Path='))
+			?.slice('Path='.length);
+
+		expect(cookiePath).toBeDefined();
+		[MANAGEMENT_SIGN_IN_PATH, MANAGEMENT_CALLBACK_PATH].forEach((route) =>
+			expect(route.startsWith(`${cookiePath}/`)).toBe(true),
+		);
 	});
 });

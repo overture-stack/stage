@@ -19,11 +19,18 @@
  *
  */
 
+/**
+ * The path under which both management sign-in routes live. Under `/api/auth`, beside NextAuth's catch-all: a
+ * route file takes precedence over a catch-all in the pages router. The sign-in marker cookie is scoped to it,
+ * so both routes must stay under it.
+ */
+export const MANAGEMENT_SIGN_IN_ROUTES_PATH = '/api/auth/management';
+
 /** The route a browser is sent to for a management sign-in. */
-export const MANAGEMENT_SIGN_IN_PATH = '/api/management/signin';
+export const MANAGEMENT_SIGN_IN_PATH = `${MANAGEMENT_SIGN_IN_ROUTES_PATH}/signin`;
 
 /** The route Keycloak returns a management sign-in to, registered as a redirect URI on Stage's Keycloak client. */
-export const MANAGEMENT_CALLBACK_PATH = '/api/management/callback';
+export const MANAGEMENT_CALLBACK_PATH = `${MANAGEMENT_SIGN_IN_ROUTES_PATH}/callback`;
 
 /** The sign-in levels a management sign-in may ask for, lowest first, as the realm defines them. */
 export const MANAGEMENT_SIGN_IN_LEVELS = ['signin', 'confirmation'] as const;

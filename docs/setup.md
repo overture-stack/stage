@@ -189,7 +189,7 @@ Sign-in, the user profile page and API-key listing need an identity provider, wh
      - Stage stops at start-up naming a secret: set `KEYCLOAK_CLIENT_SECRET`, and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters.
      - Keycloak reports an invalid redirect URI: the server is not on port `3000`, or `NEXTAUTH_URL` names another address.
      - An Arranger that checks access answers 401: the client's access tokens must name that Arranger as an audience, which the client's audience mappers in Keycloak decide.
-     - Usher's management screens send you back to Keycloak and fail: add `http://localhost:3000/api/management/callback` to the client's Valid redirect URIs, and add the `usher-management-api` client scope as Optional, not Default.
+     - Usher's management screens send you back to Keycloak and fail: add `http://localhost:3000/api/auth/management/callback` to the client's Valid redirect URIs, and add the `usher-management-api` client scope as Optional, not Default.
      - The first management sign-in after `npm run dev` starts returns an error: the development server compiles the sign-in routes on first use and forgets the sign-in in progress, so sign in to manage again.
 
 What each secret requires, and what changing one costs: [Secrets](./secrets.md).

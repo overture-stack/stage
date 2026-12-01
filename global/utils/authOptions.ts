@@ -8,12 +8,15 @@ import { AUTH_PROVIDER, KEYCLOAK_URL_ISSUER, SESSION_ENDED } from '@/global/util
 import { createRenewer, isRenewalDue, KeycloakAccount, RENEWAL_MARGIN_SECONDS } from './keycloakRenewal';
 import { endKeycloakSession, requestKeycloakTokens } from './keycloakUtils';
 import { managementSessions } from './managementSessions';
+import { processWide } from './processWide';
 
-const renewKeycloakAccount = createRenewer({
-	nowMs: Date.now,
-	rememberForMs: RENEWAL_MARGIN_SECONDS * 1000,
-	requestTokens: requestKeycloakTokens,
-});
+const renewKeycloakAccount = processWide('keycloakRenewer', () =>
+	createRenewer({
+		nowMs: Date.now,
+		rememberForMs: RENEWAL_MARGIN_SECONDS * 1000,
+		requestTokens: requestKeycloakTokens,
+	}),
+);
 
 /**
  * What server code handling a request may use from its Keycloak session: a current access token, or the fact
@@ -21,7 +24,7 @@ const renewKeycloakAccount = createRenewer({
  */
 export type RequestKeycloakAuth = { accessToken: string; status: 'current' } | { status: 'unavailable' };
 
-const requestKeycloakAuth = new WeakMap<object, RequestKeycloakAuth>();
+const requestKeycloakAuth = processWide('requestKeycloakAuth', () => new WeakMap<object, RequestKeycloakAuth>());
 
 /**
  * The Keycloak access of the session read while handling `req`, renewed first if renewal was due. Absent when
@@ -33,7 +36,10 @@ export const getRequestKeycloakAuth = (req: object): RequestKeycloakAuth | undef
 /** The management session belonging to a current Keycloak session: its random id and the person's subject. */
 export type RequestManagementSession = { id: string; subject: string };
 
-const requestManagementSessions = new WeakMap<object, RequestManagementSession>();
+const requestManagementSessions = processWide(
+	'requestManagementSessions',
+	() => new WeakMap<object, RequestManagementSession>(),
+);
 
 /**
  * The management session belonging to the Stage session that was read while handling `req`. Absent when that session is not a
@@ -62,9 +68,9 @@ const recordAccessToken = (req: object, accessToken: string): void => {
 
 const FORCED_RENEWAL_INTERVAL_MS = 60_000;
 
-const forcedRenewalRequests = new WeakSet<object>();
+const forcedRenewalRequests = processWide('forcedRenewalRequests', () => new WeakSet<object>());
 
-const lastForcedRenewalMs = new Map<string, number>();
+const lastForcedRenewalMs = processWide('lastForcedRenewalMs', () => new Map<string, number>());
 
 /**
  * Marks `req` so the next read of its Keycloak session renews at once, whatever the access token's expiry. Used

@@ -23,7 +23,9 @@
 		"paths": {
 			"@/public": ["./public"],
 			"@/*": ["./*"],
-			"react": ["./node_modules/@types/react"]
+			"react": ["./node_modules/@types/react"],
+			// The package declares its types only under "exports", which "moduleResolution": "node" does not read.
+			"@overture-stack/usher-management-ui": ["./node_modules/@overture-stack/usher-management-ui/dist/index.d.ts"]
 		},
 		"plugins": [
 			{

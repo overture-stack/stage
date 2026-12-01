@@ -27,7 +27,13 @@ import { KEYCLOAK_URL_ISSUER } from '@/global/utils/constants';
 import type { RequestManagementSession } from './authOptions';
 import type { ManagementSessionStore } from './managementSessions';
 import { tokensFromResponse } from './managementSessions';
-import { MANAGEMENT_CALLBACK_PATH, MANAGEMENT_SIGN_IN_LEVELS, ManagementSignInLevel } from './managementSignInUrl';
+import {
+	MANAGEMENT_CALLBACK_PATH,
+	MANAGEMENT_SIGN_IN_LEVELS,
+	MANAGEMENT_SIGN_IN_ROUTES_PATH,
+	ManagementSignInLevel,
+} from './managementSignInUrl';
+import { processWide } from './processWide';
 
 /**
  * The scope a management sign-in requests. In Keycloak it is an optional client scope that adds Usher's Controller
@@ -129,7 +135,8 @@ export type PendingSignIns = ReturnType<typeof createPendingSignIns>;
 
 /**
  * The path, query and fragment of `returnTo` when it names a page on Stage's own origin, else `/`. Parsed as a
- * browser would, so any value a browser would resolve to another origin, however spelled, is never followed.
+ * browser would, so any value a browser would resolve to another origin, however spelled, is never followed. The
+ * path returned is checked the same way, since a path can itself name another origin (`//host` is one).
  */
 export const safeReturnPath = (returnTo: unknown, publicOrigin: string): string => {
 	if (typeof returnTo !== 'string') {
@@ -137,11 +144,23 @@ export const safeReturnPath = (returnTo: unknown, publicOrigin: string): string 
 	}
 	try {
 		const url = new URL(returnTo, publicOrigin);
-		return url.origin === publicOrigin ? `${url.pathname}${url.search}${url.hash}` : '/';
+		const path = `${url.pathname}${url.search}${url.hash}`;
+		const stays = url.origin === publicOrigin && new URL(path, publicOrigin).origin === publicOrigin;
+		return stays ? path : '/';
 	} catch {
 		return '/';
 	}
 };
+
+/** The `state` values Stage itself issues: openid-client's `generators.state()` output, base64url. */
+const STATE_SHAPE = /^[A-Za-z0-9_-]{16,128}$/;
+
+/**
+ * Whether a callback's `state` has the shape Stage issues. Anything else is refused before it names a cookie,
+ * since it would otherwise be written into a `Set-Cookie` header.
+ */
+export const isIssuedStateShape = (state: unknown): state is string =>
+	typeof state === 'string' && STATE_SHAPE.test(state);
 
 const singleValue = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
@@ -369,11 +388,13 @@ export const getManagementOidcClient = (): Promise<ManagementOidcClient> => {
 };
 
 /** This process's management sign-ins in progress. */
-export const pendingSignIns: PendingSignIns = createPendingSignIns({
-	lifetimeMs: MANAGEMENT_SIGN_IN_LIFETIME_MS,
-	maxPerSession: MAX_PENDING_SIGN_INS_PER_SESSION,
-	nowMs: () => Date.now(),
-});
+export const pendingSignIns: PendingSignIns = processWide('pendingSignIns', () =>
+	createPendingSignIns({
+		lifetimeMs: MANAGEMENT_SIGN_IN_LIFETIME_MS,
+		maxPerSession: MAX_PENDING_SIGN_INS_PER_SESSION,
+		nowMs: () => Date.now(),
+	}),
+);
 
 /** Stage's public origin, which every `returnTo` must name. */
 export const publicOrigin = (): string => new URL(getConfig().NEXTAUTH_PUBLIC_URL).origin;
@@ -390,7 +411,7 @@ export const signInMarkerCookie = (state: string, action: 'clear' | 'set'): stri
 		`${signInMarkerCookieName(state)}=${action === 'set' ? '1' : ''}`,
 		'HttpOnly',
 		`Max-Age=${action === 'set' ? MANAGEMENT_SIGN_IN_LIFETIME_MS / 1000 : 0}`,
-		'Path=/api/management',
+		`Path=${MANAGEMENT_SIGN_IN_ROUTES_PATH}`,
 		'SameSite=Lax',
 		...(publicOrigin().startsWith('https:') ? ['Secure'] : []),
 	].join('; ');

@@ -100,7 +100,7 @@ describe('getManagementSignInState', () => {
 		mockedSessions.hasRecentFailure.mockReturnValue(false);
 
 		expect(await getManagementSignInState(request(), response(), '/admin?tab=grants')).toEqual({
-			signInUrl: '/api/management/signin?returnTo=%2Fadmin%3Ftab%3Dgrants',
+			signInUrl: '/api/auth/management/signin?returnTo=%2Fadmin%3Ftab%3Dgrants',
 			status: 'signInNeeded',
 		});
 	});
@@ -110,7 +110,7 @@ describe('getManagementSignInState', () => {
 		mockedSessions.hasRecentFailure.mockReturnValue(true);
 
 		expect(await getManagementSignInState(request(), response(), '/admin')).toEqual({
-			signInUrl: '/api/management/signin?returnTo=%2Fadmin',
+			signInUrl: '/api/auth/management/signin?returnTo=%2Fadmin',
 			status: 'failed',
 		});
 	});
