@@ -1,4 +1,4 @@
-import { resolveArrangerCatalogue, selectedCatalogueOf } from './resolveArrangerCatalogue';
+import { cataloguePathOf, resolveArrangerCatalogue, selectedCatalogueOf } from './resolveArrangerCatalogue';
 
 describe('resolveArrangerCatalogue', () => {
 	it('resolves the single available catalogue', () => {
@@ -108,3 +108,16 @@ describe('selectedCatalogueOf', () => {
 	});
 });
 
+describe('cataloguePathOf', () => {
+	it('is empty when Arranger serves its only catalogue at the root', () => {
+		expect(cataloguePathOf({ catalogueId: 'donor', graphqlPath: '/graphql' })).toBe('');
+	});
+
+	it("is the catalogue's own path when Arranger serves several", () => {
+		expect(cataloguePathOf({ catalogueId: 'donor', graphqlPath: '/donor/graphql' })).toBe('/donor');
+	});
+
+	it('falls back to the catalogue ID when Arranger advertises no paths', () => {
+		expect(cataloguePathOf({ catalogueId: 'donor' })).toBe('/donor');
+	});
+});

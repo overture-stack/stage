@@ -25,12 +25,13 @@ import { INTERNAL_API_PROXY } from '@/global/utils/constants';
 import { AccessProblem, classifyProxyFailure, isFinalAccessProblem } from '@/global/utils/explorerAccess';
 
 /**
- * Creates the explorer's Arranger fetcher for one catalogue, proxy route and person. Once Arranger refuses the person,
- * or the session has ended, the fetcher sends nothing more: a 401 reaches the page only after the proxy's forced
- * renewal, so it is final for that access token, and retrying would only repeat it.
+ * Creates the explorer's Arranger fetcher for one catalogue, proxy route and person. `cataloguePath`, from
+ * `cataloguePathOf`, places the catalogue under Arranger's root; it is empty for an Arranger serving one catalogue.
+ * Once Arranger refuses the person, or the session has ended, the fetcher sends nothing more: a 401 reaches the page
+ * only after the proxy's forced renewal, so it is final for that access token, and retrying would only repeat it.
  */
 const createArrangerFetcher = ({
-	catalogue,
+	cataloguePath = '',
 	defaultHeaders = {},
 	onAccessProblem = () => undefined,
 	onAnswer = () => undefined,
@@ -38,7 +39,7 @@ const createArrangerFetcher = ({
 	onLimitedResults = () => undefined,
 	proxyPath = INTERNAL_API_PROXY.ARRANGER,
 }: {
-	catalogue?: string;
+	cataloguePath?: string;
 	defaultHeaders?: Record<string, string>;
 	onAccessProblem?: (problem: AccessProblem) => void;
 	/** Called when any request settles, successfully or not. */
@@ -83,7 +84,7 @@ const createArrangerFetcher = ({
 		// The request's destination comes from this app's own config alone, never from whatever
 		// `url` DataProvider happens to call this with: the browser must go through this app's own
 		// proxy, never the real Arranger host directly.
-		const uri = urlJoin(proxyPath, catalogue ?? '', endpoint, endpointTag);
+		const uri = urlJoin(proxyPath, cataloguePath, endpoint, endpointTag);
 		const response = await ajax
 			.post(uri, body, {
 				headers: {

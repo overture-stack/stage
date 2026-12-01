@@ -153,11 +153,12 @@ services:
   # Generates the search API Stage queries, one catalogue per directory under            #
   # configs/arranger. With a single catalogue the server mounts it at the root,           #
   # http://localhost:5050/graphql; it only switches to /<catalogue>/graphql when more     #
-  # than one catalogue is registered. Stage reads one catalogue, so this stack ships      #
-  # one (donor) and NEXT_PUBLIC_ARRANGER_API_URL is just http://localhost:5050.           #
+  # than one catalogue is registered. This stack ships one catalogue (donor). Stage       #
+  # follows the path Arranger advertises for each catalogue, so                           #
+  # NEXT_PUBLIC_ARRANGER_API_URL stays http://localhost:5050.                             #
   # ---------------------------------------------------------------------------------- #
   arranger:
-    image: ghcr.io/overture-stack/arranger-search-server:${ARRANGER_TAG:-b5c6051b}
+    image: ghcr.io/overture-stack/arranger-search-server:${ARRANGER_TAG:-25814ee6}
     pull_policy: if_not_present
     container_name: stage-dev-arranger
     restart: unless-stopped

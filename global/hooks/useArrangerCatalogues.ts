@@ -41,6 +41,8 @@ export type ArrangerCatalogueOption = {
 	catalogueId: string;
 	description?: string;
 	documentType?: string;
+	/** This catalogue's GraphQL path as advertised by Arranger, relative to Arranger's root. */
+	graphqlPath?: string;
 };
 
 export type UseArrangerCataloguesResult = {
@@ -89,6 +91,7 @@ export const useArrangerCatalogues = (): UseArrangerCataloguesResult => {
 						catalogueId,
 						description: introspection?.catalogs?.[catalogueId]?.description,
 						documentType: introspection?.catalogs?.[catalogueId]?.documentType,
+						graphqlPath: introspection?.catalogs?.[catalogueId]?.paths?.graphql,
 					})),
 				);
 				setHasError(resolution.status === 'none');

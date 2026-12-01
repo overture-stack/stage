@@ -30,7 +30,7 @@ import ErrorNotification from '@/components/ErrorNotification';
 import Loader from '@/components/Loader';
 import PageLayout from '@/components/PageLayout';
 import createArrangerFetcher from '@/components/utils/arrangerFetcher';
-import { selectedCatalogueOf } from '@/components/utils/resolveArrangerCatalogue';
+import { cataloguePathOf, selectedCatalogueOf } from '@/components/utils/resolveArrangerCatalogue';
 import useArrangerProxyPath from '@/global/hooks/useArrangerProxyPath';
 import useArrangerCatalogues from '@/global/hooks/useArrangerCatalogues';
 import useUrlParamState from '@/global/hooks/useUrlParamsState';
@@ -87,13 +87,13 @@ const RepositoryPage = () => {
 		setIsLimited(false);
 	}, [subject]);
 
-	const selectedCatalogueId = selectedCatalogue?.catalogueId;
+	const cataloguePath = selectedCatalogue && cataloguePathOf(selectedCatalogue);
 	// Keyed to the person as well as the route, so nothing fetched for one person is ever served to another.
 	const arrangerFetcher = useMemo(
 		() =>
-			selectedCatalogueId && proxyPath && subject
+			cataloguePath !== undefined && proxyPath && subject
 				? createArrangerFetcher({
-						catalogue: selectedCatalogueId,
+						cataloguePath,
 						onAccessProblem: reportAccessProblem,
 						onAnswer: () => setIsRetrying(false),
 						onLimitedResults: (isLimitedNow: boolean) => {
@@ -105,7 +105,7 @@ const RepositoryPage = () => {
 						proxyPath,
 				  })
 				: undefined,
-		[attempt, proxyPath, selectedCatalogueId, subject],
+		[attempt, cataloguePath, proxyPath, subject],
 	);
 
 	const [isSigningOut, setIsSigningOut] = useState(false);

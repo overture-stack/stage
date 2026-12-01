@@ -23,6 +23,7 @@
 export type ArrangerIntrospectionCatalog = {
 	description?: string;
 	documentType?: string;
+	paths?: { graphql?: string };
 	status?: string;
 };
 
@@ -78,9 +79,18 @@ export const resolveArrangerCatalogue = (
 };
 
 /**
+ * Where a catalogue's endpoints sit under Arranger's root: its advertised GraphQL path without the trailing
+ * `/graphql`, so empty for an Arranger serving one catalogue at its root. Without an advertised path,
+ * `/<catalogueId>`.
+ */
+export const cataloguePathOf = ({ catalogueId, graphqlPath }: { catalogueId: string; graphqlPath?: string }) =>
+	graphqlPath === undefined ? `/${catalogueId}` : graphqlPath.replace(/\/?graphql\/?$/, '');
+
+/**
  * The catalogue the explorer shows: the one the URL names, if it is offered, otherwise the first one offered.
  * The navbar highlights the same one, so both use this.
  */
+
 export const selectedCatalogueOf = <Catalogue extends { catalogueId: string }>(
 	catalogues: Catalogue[],
 	requestedCatalogueId: string | null | undefined,
