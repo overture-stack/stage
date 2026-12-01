@@ -96,3 +96,8 @@ context: raised during PR #257 review as worth doing, not blocking; PR approved 
 fix: bump to a real release tag once Arranger 3.1.0 ships.
 standalone: no
 context: PR #257 approved to merge with this pin in place; tracked here so it isn't forgotten once 3.1.0 is out.
+
+### `react-tippy` is unmaintained
+fix: replace it with `@floating-ui/react` wherever Stage renders a tooltip, and check that Arranger's components no longer need it before removing the dependency.
+standalone: yes
+context: `react-tippy` 1.4.0 has had no release since 2020 and still runs on `popper.js` 1. It declares no React peer range, so npm installs it on any React version, but nothing will fix it when a React release breaks it. Arranger's components depend on it too, so removing it from Stage's `package.json` alone does not drop it from the install.

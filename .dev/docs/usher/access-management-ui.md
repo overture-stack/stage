@@ -179,28 +179,38 @@ discovering them at integration time. None is a preference. **All five are agree
 - **It must not hardcode a data model or a vocabulary.** Stage resolves Arranger catalogues at
   runtime specifically so that no data model is baked in. A package naming one deployment's concepts
   in its rendered output would reintroduce exactly what that work removed.
-- **Its data source must be injectable.** Stage reaches backends through its own Next.js API routes
+- **Its data source must be supplied by the host.** Stage reaches backends through its own Next.js API routes
   rather than calling them from the browser, and under Usher the permissions read has to be
   server-side regardless. A package that fetches directly from the browser could not be used here at
-  all; one that renders from data it is handed can.
+  all; one that makes its calls through a Stage-supplied function can.
 - **It should render components, not assume routes.** Stage's navigation is four pages and a
   two-item user menu. Where an administrative surface sits in that is Stage's decision, so the
   package should not assume it owns a route or a menu.
 - **It must not need its own store seeded.** Everything rendered should derive from what Usher
-  returns plus what the host injects. A package holding its own copy of any fact makes the host
+  returns plus what the host supplies. A package holding its own copy of any fact makes the host
   maintain two sources for it. Raised by Usher as the consumer-side twin of a decision already made
   on their side.
 
-### The package is a pure rendering layer, and the guarantees split in two
+### The package calls through a host-supplied function, and the guarantees split in two
 
-Settled with Usher. The host fetches and the package renders what it is handed. The immediate
-question that raises is where the positive-only guarantee lives, if the layer that draws the screen
-no longer fetches for it.
+The package makes every Management API call, its first read included, through one host-supplied
+function, and the host routes that call to Usher. Making the calls itself lets the package answer a
+step-up refusal on any call, its first read included. The Controller refuses with a 401 whose
+problem body carries the code `stepUpRequired` and whose `WWW-Authenticate` challenge carries
+`error="insufficient_user_authentication"`. The package recognizes the refusal by that challenge,
+so Stage's proxy relays the header unchanged.
 
-**It lives in Usher's endpoint, and always did.** The read returns what a principal holds and
-nothing else, so neither a host nor a package can obtain what someone lacks, and therefore neither
-can render it. A fetching package would not have protected anything the endpoint does not already
-protect.
+For Stage that means:
+
+- **Stage supplies a function that reaches the Management API through Stage's own server route.**
+  The Bridge cannot run in a browser and Stage's server holds the key, so the call has to cross to
+  the server before it reaches Usher.
+- **Stage does not pre-fetch the package's data.** Nothing is read on the server and passed in as
+  props; the package's first read goes through the same function as every later call.
+
+**The positive-only guarantee lives in Usher's endpoint.** The read returns what a principal holds
+and nothing else, so neither a host nor the package can obtain what someone lacks, and therefore
+neither can render it.
 
 What the package does make structural is narrower and still worth having: **the rendering choices
 that leak even when the data is correct.**
@@ -222,11 +232,10 @@ server side and the key. The package never sees a token.
 - **Where the management surface lives.** Portal-ui gives it a top-level route gated by a scope.
   Stage's navigation is four pages and a two-item user menu, so adding an administrative section is
   a navigation decision, not just a page.
-- **The package's input type, which is now the whole contract.** Because the package renders what it
-  is handed, the read shape is not an agreement between the package and Usher: it is the component's
-  props. Usher's endpoint produces that type and the host pipes it through, so specifying the props
-  specifies the contract. This is the concrete next step, and it is a more tractable conversation
-  than designing an endpoint in the abstract.
+- **The host-supplied function's signature, which is the whole contract.** The package calls the
+  Management API only through it, so its request and response types, including how a step-up
+  refusal's challenge reaches the package, are what Stage's server route has to implement. Specifying
+  that signature is the concrete next step.
 - **How the host supplies the displayed vocabulary.** That labels are configurable rather than baked
   in is settled from both sides. The mechanism is not: Usher records deploy-time environment
   variables, a settings page, or a config file as the open options.
