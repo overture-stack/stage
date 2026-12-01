@@ -58,7 +58,7 @@ The roadmap already sets the theming interface as CSS custom properties, so the 
 
 | Requirement | Failure it prevents | Check |
 | --- | --- | --- |
-| Peer ranges include every React version the hosts run, and the package is exercised on each | npm refuses to install a package whose peer range excludes the host's React, with `ERESOLVE`. pnpm only warns, so a pnpm workspace never sees the failure. Lyric's `^18.3.0` excludes its first consumers, on React 19, and Stage, on React 17. | `npm install` the packed tarball into a scratch host on each React version |
+| Peer ranges include every React version the hosts run, and the package is exercised on each | npm refuses to install a package whose peer range excludes the host's React, with `ERESOLVE`. pnpm only warns, so a pnpm workspace never sees the failure. Lyric's `^18.3.0` excludes its first consumers, on React 19. | `npm install` the packed tarball into a scratch host on each React version |
 | Each runtime dependency is either external to the bundle or left undeclared, never both | Lyric's build inlined Radix `Slot`, cva and the class merger while also declaring them, so hosts install copies nothing loads, and a host already carrying Radix ships two. Marking them external cut the ES module bundle from 39 KB to 1.8 KB. | Search the built bundle for inlined `node_modules` paths |
 | Dependencies used only by stories are devDependencies | An icon set imported only by stories but declared as a runtime dependency installs into every host, and into any image built from the workspace: about 40 MB for `lucide-react` | Compare `dependencies` with the imports outside `*.stories.*` files |
 

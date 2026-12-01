@@ -40,7 +40,7 @@ A pin of `main` follows the newest commit instead, and a clone then reads its wo
 
 ## Repository structure
 
-- Next.js 12 (Pages Router) and React 17 scaffold for Overture-suite data portals, styled with Emotion; `next-auth` and Keycloak handle identity
+- Next.js 12 (Pages Router) and React 18 scaffold for Overture-suite data portals, styled with Emotion; `next-auth` and Keycloak handle identity
 - `components/`: UI, with page-specific components under `components/pages/` and `theme/`
 - `pages/`: Next.js routes (`explorer`, `login`, `user`) and the `api` proxy routes
 - `global/`: `hooks/` and `utils/` (auth, URL state, environment constants)

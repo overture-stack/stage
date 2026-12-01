@@ -1,7 +1,7 @@
 /** @jest-environment jsdom */
 
-import { render, unmountComponentAtNode } from 'react-dom';
-import { act } from 'react-dom/test-utils';
+import { act } from 'react';
+import { createRoot, Root } from 'react-dom/client';
 import { ThemeProvider } from '@emotion/react';
 import { signIn } from 'next-auth/react';
 
@@ -15,19 +15,27 @@ jest.mock('../../PageLayout', () => ({
 	default: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+declare global {
+	var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+// Tells React 18 that this test environment drives updates through act().
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
 const mockSignIn = signIn as jest.Mock;
 const Icon = () => null;
 
 describe('LoginButton', () => {
 	let container: HTMLDivElement;
+	let root: Root | undefined;
 
 	const renderLoginButton = (path: string) => {
+		const current = createRoot(container);
+		root = current;
 		act(() => {
-			render(
+			current.render(
 				<ThemeProvider theme={defaultTheme}>
 					<LoginButton Icon={Icon} title="Log in with Keycloak" path={path} />
 				</ThemeProvider>,
-				container,
 			);
 		});
 	};
@@ -52,7 +60,13 @@ describe('LoginButton', () => {
 	});
 
 	afterEach(() => {
-		unmountComponentAtNode(container);
+		const mounted = root;
+		root = undefined;
+		if (mounted) {
+			act(() => {
+				mounted.unmount();
+			});
+		}
 		container.remove();
 		jest.clearAllMocks();
 	});

@@ -67,8 +67,8 @@ context: found 2026-08-14 while repointing dev's `stage` Helm values at the mult
 fix: relocate `tests/index.test.js` next to the source file it tests, renamed to match the `.test.ts`/`.test.js` co-location convention; apply the same placement to any new test going forward. See `conventions/session-discipline.md` (agentics) § Tech-debt entry format.
 standalone: yes
 
-### Stack is on older majors: Next.js 12, React 17
-fix: move to a Next.js release line that still receives security fixes (15.5 from 15.5.28, or 16), which needs React 18 or later. The Docker base image is pinned to Node 24, because Next.js 12's bundled `jsonwebtoken` cannot load on Node 26 or later; Stage moves off Next.js before its next Node major, so the pin stays until then. Check `package.json` again before starting, this snapshot may already be outdated.
+### Stack is on an older major: Next.js 12
+fix: move to a Next.js release line that still receives security fixes (15.5 from 15.5.28, or 16). Both need React 18 or later, which Stage runs. The Docker base image is pinned to Node 24, because Next.js 12's bundled `jsonwebtoken` cannot load on Node 26 or later; Stage moves off Next.js before its next Node major, so the pin stays until then. Check `package.json` again before starting, this snapshot may already be outdated.
 standalone: yes
 context: Next.js 12.3.7 is the last 12.x release, and fixes for advisories against it ship only in newer lines (`npm audit`, October 2026). Newer library APIs, including future Arranger releases, may also assume newer majors. The move off Next.js may make the upgrade unnecessary if it comes first.
 

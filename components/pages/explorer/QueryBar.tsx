@@ -21,7 +21,6 @@
 
 import { css, useTheme } from '@emotion/react';
 import { SQONViewer, useArrangerTheme } from '@overture-stack/arranger-components';
-import { Row } from 'react-grid-system';
 
 import { DMSThemeInterface } from '../../theme';
 
@@ -99,18 +98,21 @@ const QueryBar = () => {
 	useArrangerTheme(getCurrentSQONStyles(theme));
 
 	return (
-		<Row
-			gutterWidth={2}
+		<div
 			css={css`
+				display: flex;
+				flex: 0 0 auto;
+				flex-wrap: wrap;
 				min-height: 48px;
-				margin: 10px 0;
+				/* Extends the bar 1px past each side of its container. */
+				margin: 10px -1px;
 				background-color: ${theme.colors.white};
 				border-radius: 5px;
 				${theme.shadow.default};
 			`}
 		>
 			<SQONViewer />
-		</Row>
+		</div>
 	);
 };
 
