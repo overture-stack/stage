@@ -3,7 +3,7 @@ import urlJoin from 'url-join';
 
 import { TokenRequestResult } from './keycloakRenewal';
 
-const openIdConnectEndpoint = (endpoint: 'logout' | 'token'): string => {
+const openIdConnectEndpoint = (endpoint: 'logout' | 'revoke' | 'token'): string => {
 	const { NEXT_PUBLIC_KEYCLOAK_HOST, NEXT_PUBLIC_KEYCLOAK_REALM } = getConfig();
 	return urlJoin(NEXT_PUBLIC_KEYCLOAK_HOST, 'realms', NEXT_PUBLIC_KEYCLOAK_REALM, 'protocol/openid-connect', endpoint);
 };
@@ -58,6 +58,21 @@ export const endKeycloakSession = async (
 	const response = await postForm(openIdConnectEndpoint('logout'), {
 		...clientCredentials(),
 		refresh_token: refreshToken,
+	});
+	return response.ok ? { ok: true } : { ok: false, reason: await failureReason(response) };
+};
+
+/**
+ * Revokes a refresh token at Keycloak, as Stage's confidential client, without ending the person's Keycloak
+ * session: used when a newer sign-in replaces the token, so the one replaced cannot be renewed again.
+ */
+export const revokeKeycloakRefreshToken = async (
+	refreshToken: string,
+): Promise<{ ok: true } | { ok: false; reason: string }> => {
+	const response = await postForm(openIdConnectEndpoint('revoke'), {
+		...clientCredentials(),
+		token: refreshToken,
+		token_type_hint: 'refresh_token',
 	});
 	return response.ok ? { ok: true } : { ok: false, reason: await failureReason(response) };
 };

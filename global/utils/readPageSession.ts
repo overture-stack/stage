@@ -4,6 +4,8 @@ import { getSession } from 'next-auth/react';
 
 import { getConfig } from '@/global/config';
 
+import { appendSetCookie } from './appendSetCookie';
+
 type SessionResponseHeaders = {
 	getSetCookie?: () => string[];
 	raw?: () => Record<string, string[]>;
@@ -31,14 +33,6 @@ export const sessionEndpoint = (baseUrl: string): string => {
 const setCookiesFrom = (headers: SessionResponseHeaders): string[] =>
 	headers.getSetCookie?.() ?? headers.raw?.()['set-cookie'] ?? [];
 
-const passOnCookies = (res: NonNullable<NextPageContext['res']>, cookies: string[]): void => {
-	if (cookies.length > 0) {
-		const existing = res.getHeader('Set-Cookie');
-		const current = existing === undefined ? [] : ([] as Array<string | number>).concat(existing).map(String);
-		res.setHeader('Set-Cookie', [...current, ...cookies]);
-	}
-};
-
 /**
  * Reads the session for a page. During server rendering it asks NextAuth's session endpoint directly and passes
  * on any cookie NextAuth sets while reading, such as a renewed session, which NextAuth's own `getSession` drops
@@ -51,7 +45,7 @@ export const readPageSession = async (
 	if (ctx.req && ctx.res) {
 		const cookie = ctx.req.headers.cookie;
 		const response = await fetchSession(sessionEndpoint(baseUrl), { headers: cookie ? { cookie } : {} });
-		passOnCookies(ctx.res, setCookiesFrom(response.headers));
+		appendSetCookie(ctx.res, setCookiesFrom(response.headers));
 		const body = response.ok ? await response.json() : null;
 		return body && Object.keys(body).length > 0 ? body : null;
 	}

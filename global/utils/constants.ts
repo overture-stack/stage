@@ -28,6 +28,7 @@ const { NEXT_PUBLIC_KEYCLOAK_HOST, NEXT_PUBLIC_KEYCLOAK_REALM } = getConfig();
 export const EXPLORER_PATH = '/explorer';
 export const USER_PATH = '/user';
 export const LOGIN_PATH = '/login';
+export const MANAGE_PATH = '/manage';
 
 // external docs links
 export const HELP_URL = 'https://github.com/overture-stack/stage/issues/new/choose';
@@ -60,4 +61,5 @@ export const INTERNAL_API_PROXY = {
 	ARRANGER: urlJoin(PROXY_API_PATH, ARRANGER_SEARCH),
 	PROTECTED_ARRANGER: urlJoin(PROXY_PROTECTED_API_PATH, ARRANGER_SEARCH),
 	PROTECTED_KEYCLOAK_APIKEY_ENDPOINT: urlJoin(PROXY_PROTECTED_API_PATH, 'keycloak/apikey'),
+	PROTECTED_USHER_MANAGEMENT: urlJoin(PROXY_PROTECTED_API_PATH, 'usher-management'),
 };

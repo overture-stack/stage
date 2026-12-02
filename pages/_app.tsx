@@ -19,6 +19,8 @@
  *
  */
 
+import '@overture-stack/usher-management-ui/style.css';
+
 import Root from '../components/Root';
 import { AppContext } from 'next/app';
 import { SessionProvider, signOut, useSession } from 'next-auth/react';
@@ -90,7 +92,8 @@ const DMSApp = ({
 };
 
 DMSApp.getInitialProps = async ({ ctx, Component }: AppContext & { Component: PageWithConfig }) => {
-	const pageProps = await Component.getInitialProps({ ...ctx });
+	// A page rendered with getServerSideProps has no getInitialProps; Next.js supplies its props itself.
+	const pageProps = Component.getInitialProps ? await Component.getInitialProps({ ...ctx }) : {};
 	const session = await readPageSession(ctx);
 	return {
 		ctx: {

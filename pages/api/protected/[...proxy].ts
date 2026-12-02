@@ -13,6 +13,7 @@ import {
 	relayProxyResponse,
 	upstreamRequestHeaders,
 } from '@/global/utils/protectedProxyAuth';
+import { getManagementAuthorization } from '@/global/utils/managementAuthorization';
 import { buildProxyRoutes, findProxyRoute, isMethodAllowed } from '@/global/utils/proxyRoutes';
 import { removeFromPath, SSLSecured } from '@/global/utils/proxyUtils';
 
@@ -20,16 +21,20 @@ import { removeFromPath, SSLSecured } from '@/global/utils/proxyUtils';
 const REQUEST_BODY_LIMIT_BYTES = 1024 * 1024;
 
 const resends = new WeakMap<object, (authorization: string) => void>();
+const challengeRelays = new WeakSet<object>();
 
 const proxy = httpProxy.createProxyServer();
 proxy.on('proxyRes', (proxyResponse, req, res) => {
-	relayProxyResponse(proxyResponse, req as NextApiRequest, res as NextApiResponse, resends.get(req)).catch((error) =>
-		failProxyResponse(res as NextApiResponse, error, 'proxy.relay_failed'),
-	);
+	relayProxyResponse(proxyResponse, req as NextApiRequest, res as NextApiResponse, resends.get(req), {
+		relayBearerChallenge: challengeRelays.has(req),
+	}).catch((error) => failProxyResponse(res as NextApiResponse, error, 'proxy.relay_failed'));
 });
 
-const { NEXT_PUBLIC_ARRANGER_API, NEXTAUTH_PUBLIC_URL } = getConfig();
-const routes = buildProxyRoutes({ arrangerApi: NEXT_PUBLIC_ARRANGER_API });
+const { NEXT_PUBLIC_ARRANGER_API, NEXTAUTH_PUBLIC_URL, USHER_MANAGEMENT_API_URL } = getConfig();
+const routes = buildProxyRoutes({
+	arrangerApi: NEXT_PUBLIC_ARRANGER_API,
+	usherManagementApi: USHER_MANAGEMENT_API_URL,
+});
 
 // The body is read raw rather than parsed, so it reaches the upstream byte for byte, and can be sent again after
 // a renewal.
@@ -46,8 +51,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	if (!route) {
 		return res.status(404).end();
 	}
-	if (!isMethodAllowed(route, req.method)) {
-		res.setHeader('Allow', route.methods?.join(', ') ?? '');
+	const operation = route.checkOperation?.(removeFromPath(req.url ?? '', route.prefix), req.method);
+	if (operation?.allowed === false && operation.status === 404) {
+		return res.status(404).end();
+	}
+	const allowedMethods = operation?.allowed === false ? operation.methods : route.methods;
+	if (operation?.allowed === false || !isMethodAllowed(route, req.method)) {
+		res.setHeader('Allow', allowedMethods?.join(', ') ?? '');
 		return res.status(405).json({ error: 'method_not_allowed' });
 	}
 	if (!isFromPublicOrigin(req.method, req.headers, NEXTAUTH_PUBLIC_URL)) {
@@ -62,9 +72,15 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	const target = route.target;
 	req.url = path;
 
-	const proxyAuthorization = await getProxyAuthorization(req, res);
+	const proxyAuthorization =
+		route.credential === 'management'
+			? await getManagementAuthorization(req, res)
+			: await getProxyAuthorization(req, res);
 	if (proxyAuthorization.status === 'refused') {
 		return answerSessionEnded(res);
+	}
+	if (proxyAuthorization.status === 'signInRequired') {
+		return res.status(401).json({ error: 'management_sign_in_required' });
 	}
 	if (proxyAuthorization.status === 'unavailable') {
 		return res.status(503).json({ error: 'identity_provider_unavailable' });
@@ -100,6 +116,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 	};
 	if (route.resend === 'safe') {
 		resends.set(req, send);
+	}
+	if (route.relayBearerChallenge) {
+		challengeRelays.add(req);
 	}
 	send(proxyAuthorization.authorization);
 }
