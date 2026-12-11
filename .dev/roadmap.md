@@ -14,10 +14,11 @@ still open below. The order of what remains follows the iMicroSeq epics: login a
   pinned images. Each needs a Keycloak client, its secrets and a `NEXTAUTH_URL` before it takes a
   Stage release without EGO, as `docs/migration.md` lists. Usher consumes the subject Keycloak
   provides, so a stable `sub` is what these portals need from the switch.
-- **Rework the user profile to read from Usher.** The profile must show a person their own access.
-  Today's equivalent in the sibling portal derives that from JWT scope claims parsed in the browser,
-  which Usher's design rules out: permissions arrive as a JWE the browser must never decrypt, so the
-  read goes through a server-side Bridge. Stage has the server side to host one.
+- **Show a person their own access from Usher.** Built: the profile lists the person's accepted
+  grants, with those waiting for their answer above them, from Usher's Management API through the
+  protected proxy. Still open: the permissions enforced by data services arrive in a JWE never
+  decrypted by the browser, so showing those, rather than the grants on record, goes through a
+  server-side Bridge, which the shared session package can host.
 - **Add an access-management surface, consumed rather than built.** Usher ships this as a reusable
   UI package and Stage takes it as a dependency. Stage's requirements of that package, the reference
   implementation it is modelled on, and what is settled versus open: `.dev/docs/usher/access-management-ui.md`.

@@ -23,26 +23,13 @@ import type { ManagementHost, ManagementRequest, ManagementResponse } from '@ove
 
 import { INTERNAL_API_PROXY } from './constants';
 import { managementSignInUrl } from './managementSignInUrl';
+import { bodyOf, errorOf } from './proxyAnswerBody';
 import { signOutIfSessionEnded } from './signOutIfSessionEnded';
 
 const queryOf = (query: ManagementRequest['query']): string => {
 	const search = new URLSearchParams(query ?? {}).toString();
 	return search === '' ? '' : `?${search}`;
 };
-
-// An answer that is not JSON, such as a gateway's error page, still resolves, with no body: the package then reads its
-// status alone.
-const bodyOf = async (response: Response): Promise<unknown> => {
-	const text = await response.text();
-	try {
-		return text === '' ? undefined : JSON.parse(text);
-	} catch {
-		return undefined;
-	}
-};
-
-const errorOf = (body: unknown): unknown =>
-	typeof body === 'object' && body !== null ? (body as Record<string, unknown>).error : undefined;
 
 /** Where the browser is now, as a management sign-in's `returnTo`. */
 const currentPage = (): string => `${window.location.pathname}${window.location.search}`;

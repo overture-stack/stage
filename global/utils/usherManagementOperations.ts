@@ -25,10 +25,10 @@ import { MANAGEMENT_UI_OPERATIONS } from '@overture-stack/usher-management-ui';
 type ManagementOperation = { readonly methods: readonly string[]; readonly path: string };
 
 /**
- * Management API operations called by Stage's own pages, beyond those called by Usher's management UI package.
- * None today: every management call in Stage comes from the package.
+ * Management API operations called by Stage's own pages, beyond those called by Usher's management UI package: the
+ * profile's listing of the person's own grants.
  */
-const STAGE_MANAGEMENT_OPERATIONS: readonly ManagementOperation[] = [];
+const STAGE_MANAGEMENT_OPERATIONS: readonly ManagementOperation[] = [{ methods: ['GET'], path: '/admin/me/grants' }];
 
 /**
  * The Management API operations forwarded by Stage to Usher's Controller: those called by Usher's management UI

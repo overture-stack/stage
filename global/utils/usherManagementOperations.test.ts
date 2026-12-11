@@ -29,10 +29,18 @@ describe('checkManagementOperation', () => {
 		});
 	});
 
-	it('refuses Management API operations never called by the management UI', () => {
+	it("allows the profile's listing of the person's own grants, by GET alone", () => {
+		expect(checkManagementOperation('/admin/me/grants?limit=1000', 'GET')).toEqual({ allowed: true });
+		expect(checkManagementOperation('/admin/me/grants', 'POST')).toEqual({
+			allowed: false,
+			methods: ['GET'],
+			status: 405,
+		});
+	});
+
+	it("refuses Management API operations called by neither the management UI nor Stage's own pages", () => {
 		[
 			['/admin/audit', 'GET'],
-			['/admin/me/grants', 'GET'],
 			['/admin/settings', 'PATCH'],
 			['/admin/applications/app-1/keys', 'POST'],
 			['/admin/imports/ego', 'POST'],
