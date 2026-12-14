@@ -105,7 +105,7 @@ Stage is the front-end scaffolding for an Overture portal. Its explorer page is 
 
             - **Auth Variables**
 
-               - `NEXT_PUBLIC_AUTH_PROVIDER`: Selects the identity provider: `keycloak`, the only one Stage offers, or unset for no sign-in. Left empty here: this stack ships no identity provider, and Stage hides its login and profile controls when this is unset. To develop against Keycloak, set this to `keycloak`, populate the `NEXT_PUBLIC_KEYCLOAK_*` variables and `KEYCLOAK_CLIENT_SECRET` from the template, and supply a Keycloak instance yourself.
+               - `NEXT_PUBLIC_AUTH_PROVIDER`: Selects the identity provider: `keycloak`, the only one Stage offers, or unset for no sign-in. Left empty here: this stack ships no identity provider, and when this is unset Stage hides its login and profile controls, and its `/login` and `/user` pages answer 404. To develop against Keycloak, set this to `keycloak`, populate the `NEXT_PUBLIC_KEYCLOAK_*` variables and `KEYCLOAK_CLIENT_SECRET` from the template, and supply a Keycloak instance yourself.
                - `SESSION_ENCRYPTION_SECRET`: Encrypts the session cookie. With Keycloak sign-in it must be a random value of at least 32 characters, or Stage refuses to start. The placeholder above is shorter, which this stack allows only because it runs without an identity provider.
                - What each secret requires in a deployment, and what changing one costs: [Secrets](./secrets.md).
 

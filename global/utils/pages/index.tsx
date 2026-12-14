@@ -20,18 +20,44 @@
  */
 
 import { PageConfigProps, PageWithConfig } from './types';
+import Error404 from '../../../components/pages/404';
+import { getConfig } from '../../config';
 
 type CreatePageConfigs = {
 	getInitialProps?: PageConfigProps['getInitialProps'];
 	isPublic?: boolean;
+	/** With sign-in off, the page answers 404 and renders the not-found page instead of itself. */
+	notFoundWithSignInOff?: boolean;
 };
 
+const NOT_FOUND_PROP = 'isNotFound';
+
 export const createPage =
-	<P extends {} = any>({ getInitialProps, isPublic = false }: CreatePageConfigs) =>
+	<P extends {} = any>({ getInitialProps, isPublic = false, notFoundWithSignInOff = false }: CreatePageConfigs) =>
 	(
 		page: React.ComponentType<P> & CreatePageConfigs = () => <div>Here's a page</div>,
 	): PageWithConfig => {
-		page.getInitialProps = getInitialProps || (async () => []);
-		page.isPublic = isPublic;
-		return page as PageWithConfig;
+		const loadProps = getInitialProps || (async () => []);
+		if (!notFoundWithSignInOff) {
+			page.getInitialProps = loadProps;
+			page.isPublic = isPublic;
+			return page as PageWithConfig;
+		}
+
+		const Page = page;
+		const SignInPage = (props: P & { [NOT_FOUND_PROP]?: boolean }) =>
+			props[NOT_FOUND_PROP] ? <Error404 /> : <Page {...props} />;
+		return Object.assign(SignInPage, {
+			// Decided per request: one image is configured differently by each deployment.
+			getInitialProps: async (context: Parameters<PageConfigProps['getInitialProps']>[0]) => {
+				if (getConfig().NEXT_PUBLIC_AUTH_PROVIDER) {
+					return loadProps(context);
+				}
+				if (context.res) {
+					context.res.statusCode = 404;
+				}
+				return { [NOT_FOUND_PROP]: true };
+			},
+			isPublic,
+		});
 	};

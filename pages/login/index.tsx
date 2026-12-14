@@ -26,6 +26,7 @@ import { createPage } from '../../global/utils/pages';
 const LoginPage = createPage({
 	getInitialProps: async () => {},
 	isPublic: true,
+	notFoundWithSignInOff: true,
 })(() => {
 	return <Login />;
 });

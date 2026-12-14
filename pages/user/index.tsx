@@ -28,6 +28,7 @@ const UserPage = createPage({
 	getInitialProps: async ({ egoJwt }) => {
 		return { egoJwt };
 	},
+	notFoundWithSignInOff: true,
 })(() => {
 	return <User />;
 });
