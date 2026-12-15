@@ -98,6 +98,6 @@ standalone: no
 context: PR #257 approved to merge with this pin in place; tracked here so it isn't forgotten once 3.1.0 is out.
 
 ### `react-tippy` is unmaintained
-fix: replace it with `@floating-ui/react` wherever Stage renders a tooltip, and check that Arranger's components no longer need it before removing the dependency.
+fix: replace it with Base UI's Tooltip (`@base-ui/react`), the primitive layer under shadcn, Stage's chosen component foundation (`.dev/docs/atlas/roadmap/ui-component-library.md`), wherever Stage renders a tooltip, and check that Arranger's components no longer need it before removing the dependency.
 standalone: yes
-context: `react-tippy` 1.4.0 has had no release since 2020 and still runs on `popper.js` 1. It declares no React peer range, so npm installs it on any React version, but nothing will fix it when a React release breaks it. Arranger's components depend on it too, so removing it from Stage's `package.json` alone does not drop it from the install.
+context: `react-tippy` 1.4.0 has had no release since 2020 and still runs on `popper.js` 1. It declares no React peer range, so npm installs it on any React version, and React 19 breaks it: it calls `ReactDOM.render` and `unmountComponentAtNode`, both removed in React 19, so it has to go before Stage moves to React 19. Its missing `children` type is declared in `components/pages/user/react-tippy.d.ts`, which goes with it. Arranger's components depend on it too, so removing it from Stage's `package.json` alone does not drop it from the install.

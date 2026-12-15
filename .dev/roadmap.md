@@ -58,6 +58,8 @@ NextAuth would need a database and a rebuild of the renewal, all of it discarded
 is built with the replacement instead. The exposure meanwhile: a copied cookie's refresh token keeps
 working until Keycloak's session ends.
 
+**Open: whether Stage renders on the server after the move.** The developer leans against it. Without server rendering there is no hydration step to keep matched, and the session layer above needs a server, not server rendering. What it would give up is a server-rendered first paint.
+
 ---
 
 ## Backlog

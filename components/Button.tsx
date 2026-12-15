@@ -75,7 +75,7 @@ const Button = React.forwardRef<
 			className,
 			isLoading: controlledLoadingState,
 		},
-		ref = React.createRef(),
+		ref,
 	) => {
 		const [isLoading, setLoading] = React.useState(false);
 
