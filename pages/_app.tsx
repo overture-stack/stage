@@ -25,33 +25,28 @@ import Root from '../components/Root';
 import { AppContext } from 'next/app';
 import { SessionProvider, signOut, useSession } from 'next-auth/react';
 
-import { AUTH_PROVIDER, LOGIN_PATH, SESSION_ENDED } from '../global/utils/constants';
+import { LOGIN_PATH, SESSION_ENDED } from '../global/utils/constants';
 import { PageWithConfig } from '../global/utils/pages/types';
 import { useEffect } from 'react';
 import Router from 'next/router';
 import getInternalLink from '../global/utils/getInternalLink';
-import { getConfig } from '../global/config';
+import { isSignInOn } from '../global/utils/isSignInOn';
 import { readPageSession } from '@/global/utils/readPageSession';
 import { sessionAction } from '@/global/utils/sessionState';
 
-const isSessionUsable = (authProvider: string, session: any): boolean => {
-	if (authProvider === AUTH_PROVIDER.KEYCLOAK) {
-		return Boolean(session);
-	}
-	return true;
-};
+const isSessionUsable = (signInOn: boolean, session: any): boolean => !signInOn || Boolean(session);
 
 // Follows NextAuth's live session, which changes when another tab signs out and when the tab regains focus,
 // rather than the session read when the page loaded.
 const SessionGuard = ({ isPublicPage }: { isPublicPage: boolean }) => {
 	const { data: session, status } = useSession();
-	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
+	const signInOn = isSignInOn();
 
 	useEffect(() => {
 		const action = sessionAction({
 			hasEnded: session?.error === SESSION_ENDED,
 			isPublicPage,
-			isUsable: isSessionUsable(NEXT_PUBLIC_AUTH_PROVIDER, session),
+			isUsable: isSessionUsable(signInOn, session),
 			status,
 		});
 		if (action === 'sign-out') {
@@ -63,7 +58,7 @@ const SessionGuard = ({ isPublicPage }: { isPublicPage: boolean }) => {
 				query: { session_expired: true },
 			});
 		}
-	}, [isPublicPage, NEXT_PUBLIC_AUTH_PROVIDER, session, status]);
+	}, [isPublicPage, session, signInOn, status]);
 
 	return null;
 };

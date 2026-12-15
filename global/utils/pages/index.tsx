@@ -21,7 +21,7 @@
 
 import { PageConfigProps, PageWithConfig } from './types';
 import Error404 from '../../../components/pages/404';
-import { getConfig } from '../../config';
+import { isSignInOn } from '../isSignInOn';
 
 type CreatePageConfigs = {
 	getInitialProps?: PageConfigProps['getInitialProps'];
@@ -50,7 +50,7 @@ export const createPage =
 		return Object.assign(SignInPage, {
 			// Decided per request: one image is configured differently by each deployment.
 			getInitialProps: async (context: Parameters<PageConfigProps['getInitialProps']>[0]) => {
-				if (getConfig().NEXT_PUBLIC_AUTH_PROVIDER) {
+				if (isSignInOn()) {
 					return loadProps(context);
 				}
 				if (context.res) {

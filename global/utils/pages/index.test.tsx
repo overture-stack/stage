@@ -3,10 +3,20 @@ import { renderToStaticMarkup } from 'react-dom/server';
 
 import { createPage } from './index';
 
-// getConfig turns an unset or empty NEXT_PUBLIC_AUTH_PROVIDER into an empty string.
-let mockAuthProvider = '';
+// getConfig turns an unset Keycloak setting into an empty string.
+const keycloakSettings = {
+	NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: 'webclient',
+	NEXT_PUBLIC_KEYCLOAK_HOST: 'https://keycloak.example.org',
+	NEXT_PUBLIC_KEYCLOAK_REALM: 'overture',
+};
+const noKeycloakSettings = {
+	NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: '',
+	NEXT_PUBLIC_KEYCLOAK_HOST: '',
+	NEXT_PUBLIC_KEYCLOAK_REALM: '',
+};
+let mockConfig: Record<string, string> = noKeycloakSettings;
 jest.mock('../../config', () => ({
-	getConfig: () => ({ NEXT_PUBLIC_AUTH_PROVIDER: mockAuthProvider }),
+	getConfig: () => mockConfig,
 }));
 jest.mock('../../../components/pages/404', () => ({
 	__esModule: true,
@@ -32,9 +42,9 @@ describe('createPage for a page not found with sign-in off', () => {
 			notFoundWithSignInOff: true,
 		})(Content);
 
-	describe('when the auth provider is unset or empty', () => {
+	describe('when no Keycloak settings are present', () => {
 		beforeEach(() => {
-			mockAuthProvider = '';
+			mockConfig = noKeycloakSettings;
 		});
 
 		it('answers a direct request with status 404', async () => {
@@ -79,9 +89,9 @@ describe('createPage for a page not found with sign-in off', () => {
 		});
 	});
 
-	describe('when the auth provider is keycloak', () => {
+	describe('when the Keycloak settings are present', () => {
 		beforeEach(() => {
-			mockAuthProvider = 'keycloak';
+			mockConfig = keycloakSettings;
 		});
 
 		it('leaves the response status alone', async () => {
@@ -118,7 +128,7 @@ describe('createPage for a page not found with sign-in off', () => {
 
 describe('createPage for a page kept with sign-in off', () => {
 	beforeEach(() => {
-		mockAuthProvider = '';
+		mockConfig = noKeycloakSettings;
 	});
 
 	it('leaves the response status alone while sign-in is off', async () => {

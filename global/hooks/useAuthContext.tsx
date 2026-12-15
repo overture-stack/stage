@@ -28,7 +28,7 @@ import { AccessProblem } from '../utils/explorerAccess';
 import getInternalLink from '../utils/getInternalLink';
 import { userFromSession } from '../utils/sessionState';
 import { UserWithId } from '../../global/types';
-import { getConfig } from '../config';
+import { isSignInOn } from '../utils/isSignInOn';
 
 type T_AuthContext = {
 	/**
@@ -57,14 +57,14 @@ export const AuthProvider = ({
 	children: React.ReactElement;
 	session: any;
 }) => {
-	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
+	const signInOn = isSignInOn();
 	// Read the session on the first render, so the server's paint matches the browser's.
-	const [user, setUser] = useState<UserWithId | undefined>(() => userFromSession(NEXT_PUBLIC_AUTH_PROVIDER, session));
+	const [user, setUser] = useState<UserWithId | undefined>(() => userFromSession(signInOn, session));
 	const [accessProblem, reportAccessProblem] = useState<AccessProblem>();
 
 	useEffect(() => {
-		setUser(userFromSession(NEXT_PUBLIC_AUTH_PROVIDER, session));
-	}, [NEXT_PUBLIC_AUTH_PROVIDER, session]);
+		setUser(userFromSession(signInOn, session));
+	}, [signInOn, session]);
 
 	// Access learned for one person never applies to the next, and access learned on one page is not assumed on
 	// another, which may make no protected request at all.

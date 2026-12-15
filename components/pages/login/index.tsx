@@ -26,7 +26,7 @@ import PageLayout from '../../PageLayout';
 import { Illustration } from '../../theme/icons';
 
 import { IconProps } from '../../theme/icons/types';
-import { getConfig } from '../../../global/config';
+import { isSignInOn } from '../../../global/utils/isSignInOn';
 
 import { usePageQuery } from '../../../global/hooks/usePageContext';
 import ErrorNotification from '../../ErrorNotification';
@@ -121,7 +121,6 @@ export const LoginButton = ({
 
 const LoginPage = () => {
 	const query = usePageQuery();
-	const { NEXT_PUBLIC_AUTH_PROVIDER } = getConfig();
 
 	return (
 		<PageLayout subtitle="Login">
@@ -194,7 +193,7 @@ const LoginPage = () => {
 						Please choose one of the following log in methods to access your API token for data
 						download:
 					</span>
-					{NEXT_PUBLIC_AUTH_PROVIDER === AUTH_PROVIDER.KEYCLOAK ? (
+					{isSignInOn() ? (
 						<LoginButton
 							Icon={providerMap[ProviderType.KEYCLOAK].icon}
 							title={`Log in with ${providerMap[ProviderType.KEYCLOAK].displayName}`}

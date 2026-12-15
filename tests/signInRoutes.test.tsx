@@ -1,9 +1,14 @@
 import LoginPage from '../pages/login';
 import UserPage from '../pages/user';
 
-let mockAuthProvider = '';
+const keycloakSettings = {
+	NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: 'webclient',
+	NEXT_PUBLIC_KEYCLOAK_HOST: 'https://keycloak.example.org',
+	NEXT_PUBLIC_KEYCLOAK_REALM: 'overture',
+};
+let mockConfig: Record<string, string> = {};
 jest.mock('../global/config', () => ({
-	getConfig: () => ({ NEXT_PUBLIC_AUTH_PROVIDER: mockAuthProvider }),
+	getConfig: () => mockConfig,
 }));
 jest.mock('../components/pages/404', () => ({ __esModule: true, default: () => null }));
 jest.mock('../components/pages/login', () => ({ __esModule: true, default: () => null }));
@@ -16,7 +21,7 @@ const routes = [
 
 describe.each(routes)('the $name route', ({ isPublic, page }) => {
 	it('answers a direct request with status 404 when sign-in is off', async () => {
-		mockAuthProvider = '';
+		mockConfig = {};
 		const res = { statusCode: 200 };
 
 		await page.getInitialProps({ res } as any);
@@ -24,8 +29,8 @@ describe.each(routes)('the $name route', ({ isPublic, page }) => {
 		expect(res.statusCode).toBe(404);
 	});
 
-	it('answers a direct request normally when the auth provider is keycloak', async () => {
-		mockAuthProvider = 'keycloak';
+	it('answers a direct request normally when the Keycloak settings are present', async () => {
+		mockConfig = keycloakSettings;
 		const res = { statusCode: 200 };
 
 		await page.getInitialProps({ res } as any);
@@ -33,7 +38,7 @@ describe.each(routes)('the $name route', ({ isPublic, page }) => {
 		expect(res.statusCode).toBe(200);
 	});
 
-	it(`${isPublic ? 'stays public' : 'still requires a session'} when the auth provider is keycloak`, () => {
+	it(`${isPublic ? 'stays public' : 'still requires a session'} when the Keycloak settings are present`, () => {
 		expect(page.isPublic).toBe(isPublic);
 	});
 });

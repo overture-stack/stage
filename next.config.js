@@ -47,7 +47,6 @@ const nextConfig = withPlugins([withTranspileModules], {
 		NEXT_PUBLIC_ARRANGER_API: process.env.NEXT_PUBLIC_ARRANGER_API_URL,
 		NEXT_PUBLIC_ARRANGER_CATALOGUES: process.env.NEXT_PUBLIC_ARRANGER_CATALOGUES,
 		NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS: process.env.NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS,
-		NEXT_PUBLIC_AUTH_PROVIDER: process.env.NEXT_PUBLIC_AUTH_PROVIDER,
 		// using ASSET_PREFIX for the public runtime BASE_PATH because basePath in the top level config was not working
 		// with the dms reverse proxy setup
 		NEXT_PUBLIC_BASE_PATH: process.env.ASSET_PREFIX,

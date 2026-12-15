@@ -1,5 +1,15 @@
 # Deployment
 
+## Configuration {#configuration}
+
+Each feature below is on or off according to the settings Stage finds when it starts. A combination listed under "Stage refuses to start when" stops Stage before it serves a request, with an error naming what is missing. An empty value counts as not set.
+
+| Feature | Settings | On when | Off when | Stage refuses to start when |
+|---|---|---|---|---|
+| Sign-in | `NEXT_PUBLIC_KEYCLOAK_HOST`, `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, and with sign-in on `SESSION_ENCRYPTION_SECRET` | All four Keycloak settings are set | None of the four is set | Some but not all of the four are set; or sign-in is on and `SESSION_ENCRYPTION_SECRET` is missing or shorter than 32 characters |
+
+With sign-in off, Stage hides its login and profile controls, its `/login` and `/user` pages answer 404, and no secret is required. Each secret's use and the cost of changing it: [Secrets](./secrets.md).
+
 ## Run one copy of Stage {#single-replica}
 
 With Keycloak sign-in, run Stage as a single replica.
