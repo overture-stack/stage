@@ -7,8 +7,11 @@ Each feature below is on or off according to the settings Stage finds when it st
 | Feature | Settings | On when | Off when | Stage refuses to start when |
 |---|---|---|---|---|
 | Sign-in | `NEXT_PUBLIC_KEYCLOAK_HOST`, `NEXT_PUBLIC_KEYCLOAK_REALM`, `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`, `KEYCLOAK_CLIENT_SECRET`, and with sign-in on `SESSION_ENCRYPTION_SECRET` | All four Keycloak settings are set | None of the four is set | Some but not all of the four are set; or sign-in is on and `SESSION_ENCRYPTION_SECRET` is missing or shorter than 32 characters |
+| Management | `NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED`, and with management on `USHER_MANAGEMENT_API_URL` | `NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED` is `true` or `1`, in any letter case, surrounding spaces ignored | `NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED` is unset, empty, `false` or `0`; any other value also leaves management off, and Stage logs a warning at startup naming the variable and the values it accepts | Management is on and `USHER_MANAGEMENT_API_URL` is unset or empty; or management is on and sign-in is off |
 
 With sign-in off, Stage hides its login and profile controls, its `/login` and `/user` pages answer 404, and no secret is required. Each secret's use and the cost of changing it: [Secrets](./secrets.md).
+
+With management off, Stage shows no Manage link and no grants on the profile page, the `/manage` pages and the management sign-in routes answer 404, and the protected proxy forwards nothing to the Management API. `USHER_MANAGEMENT_API_URL` may be set or unset then, and nothing about management is required.
 
 ## Run one copy of Stage {#single-replica}
 
@@ -29,4 +32,4 @@ Deployments without sign-in are unaffected.
 
 ## Pass encoded slashes through unchanged {#encoded-slashes}
 
-With `USHER_MANAGEMENT_API_URL` set, check that every proxy between the browser and Stage, and between Stage and Usher's Controller, passes an encoded `/` (`%2F`) through unchanged. Management API paths can carry one inside a parameter. A proxy that refuses such a path, or decodes it, refuses or misroutes that request.
+With management on, check that every proxy between the browser and Stage, and between Stage and Usher's Controller, passes an encoded `/` (`%2F`) through unchanged. Management API paths can carry one inside a parameter. A proxy that refuses such a path, or decodes it, refuses or misroutes that request.

@@ -4,7 +4,7 @@ const {
 	PHASE_PRODUCTION_SERVER,
 } = require('next/constants');
 
-const { findAuthSecretProblems } = require('./authSecrets');
+const { findAuthSecretProblems, findIgnoredBooleanSettings, findManagementProblems } = require('./authSecrets');
 
 const sessionSecretOfLength = (length) => 's'.repeat(length);
 
@@ -83,8 +83,98 @@ describe('findAuthSecretProblems', () => {
 	});
 });
 
+const managementOn = {
+	NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true',
+	USHER_MANAGEMENT_API_URL: 'http://controller.test',
+};
+
+describe('findManagementProblems', () => {
+	it.each([[undefined], [''], [' '], ['false'], ['FALSE'], ['False'], ['0'], ['yes'], ['on'], ['ture']])(
+		'names nothing when the management flag is %p, which leaves management off, whatever else is set',
+		(flag) => {
+			expect(findManagementProblems({ NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag })).toEqual([]);
+			expect(
+				findManagementProblems({
+					NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag,
+					USHER_MANAGEMENT_API_URL: 'http://controller.test',
+				}),
+			).toEqual([]);
+		},
+	);
+
+	it.each([['true'], ['TRUE'], ['True'], [' true'], ['1']])('accepts the flag %p as on', (flag) => {
+		expect(
+			findManagementProblems({ ...signInSettings, ...managementOn, NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag }),
+		).toEqual([]);
+	});
+
+	it('names the Management API address when management is on without it', () => {
+		expect(findManagementProblems({ ...signInSettings, NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true' })).toEqual([
+			'USHER_MANAGEMENT_API_URL is required when NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED is on',
+		]);
+	});
+
+	it('treats an empty Management API address as missing', () => {
+		expect(
+			findManagementProblems({
+				...signInSettings,
+				NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true',
+				USHER_MANAGEMENT_API_URL: '',
+			}),
+		).toEqual(['USHER_MANAGEMENT_API_URL is required when NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED is on']);
+	});
+
+	it('names the Keycloak settings when management is on with sign-in off', () => {
+		expect(findManagementProblems(managementOn)).toEqual([
+			'NEXT_PUBLIC_KEYCLOAK_HOST, NEXT_PUBLIC_KEYCLOAK_REALM, NEXT_PUBLIC_KEYCLOAK_CLIENT_ID and KEYCLOAK_CLIENT_SECRET are required when NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED is on, since management needs sign-in',
+		]);
+	});
+
+	it('names both when management is on with neither the address nor sign-in', () => {
+		expect(findManagementProblems({ NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true' })).toHaveLength(2);
+	});
+
+	it('names nothing when management is on with sign-in on and the address set', () => {
+		expect(findManagementProblems({ ...signInSettings, ...managementOn })).toEqual([]);
+	});
+
+	it.each([['1'], [' TRUE ']])('requires the address and sign-in when the flag is %p', (flag) => {
+		expect(findManagementProblems({ NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag })).toHaveLength(2);
+	});
+
+	it('leaves partial Keycloak settings to the sign-in check', () => {
+		expect(
+			findManagementProblems({
+				...managementOn,
+				NEXT_PUBLIC_KEYCLOAK_HOST: keycloakSettings.NEXT_PUBLIC_KEYCLOAK_HOST,
+			}),
+		).toEqual([]);
+	});
+});
+
+describe('findIgnoredBooleanSettings', () => {
+	it.each([[undefined], [''], ['true'], ['FALSE'], ['1'], ['0'], [' true ']])(
+		'names nothing for the flag %p',
+		(flag) => {
+			expect(findIgnoredBooleanSettings({ NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag })).toEqual([]);
+		},
+	);
+
+	it.each([['yes'], ['on'], ['ture']])('names the management flag when it holds %p', (flag) => {
+		expect(findIgnoredBooleanSettings({ NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag })).toEqual([
+			'NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED',
+		]);
+	});
+});
+
 describe('Stage startup', () => {
-	const managedVariables = [...Object.keys(keycloakSettings), 'NEXT_PUBLIC_AUTH_PROVIDER', 'SESSION_ENCRYPTION_SECRET'];
+	const managedVariables = [
+		...Object.keys(keycloakSettings),
+		'NEXT_PUBLIC_AUTH_PROVIDER',
+		'NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED',
+		'SESSION_ENCRYPTION_SECRET',
+		'USHER_MANAGEMENT_API_URL',
+	];
 	const saved = Object.fromEntries(managedVariables.map((name) => [name, process.env[name]]));
 
 	const loadConfigFor = (phase) => require('../../next.config.js')(phase, { defaultConfig: {} });
@@ -146,6 +236,121 @@ describe('Stage startup', () => {
 		process.env.NEXT_PUBLIC_AUTH_PROVIDER = 'ego';
 
 		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+	});
+
+	it('starts the production server with management on, sign-in on and the Management API address set', () => {
+		Object.assign(process.env, signInSettings, managementOn);
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+	});
+
+	it('starts the production server with management off and the Management API address set', () => {
+		process.env.USHER_MANAGEMENT_API_URL = managementOn.USHER_MANAGEMENT_API_URL;
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+	});
+
+	it('starts the production server with the management flag false and nothing else about management', () => {
+		process.env.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED = 'False';
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+	});
+
+	it.each([['yes'], ['on'], ['ture']])(
+		'starts the production server with management off when the flag holds %p, which it does not accept',
+		(flag) => {
+			Object.assign(process.env, { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: flag });
+			const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+			expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+			warn.mockRestore();
+		},
+	);
+
+	it('refuses to start the production server with the flag 1 and no Management API address, since 1 is on', () => {
+		Object.assign(process.env, signInSettings, { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: '1' });
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).toThrow(/USHER_MANAGEMENT_API_URL is required/);
+	});
+
+	describe('when the management flag holds a value Stage does not accept', () => {
+		const ignoredValue = 'yes-please-9';
+		let warnings;
+
+		beforeEach(() => {
+			warnings = [];
+			jest.spyOn(console, 'warn').mockImplementation((line) => warnings.push(JSON.parse(line)));
+			process.env.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED = ignoredValue;
+		});
+
+		afterEach(() => jest.restoreAllMocks());
+
+		it('warns once at startup, naming the variable and the values it accepts', () => {
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([
+				expect.objectContaining({
+					accepted: 'true, false, 1 or 0',
+					event: 'config.boolean_value_ignored',
+					variable: 'NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED',
+				}),
+			]);
+		});
+
+		it('never writes the value into the warning', () => {
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(JSON.stringify(warnings)).not.toContain(ignoredValue);
+		});
+
+		it('warns in the development server too', () => {
+			loadConfigFor(PHASE_DEVELOPMENT_SERVER);
+
+			expect(warnings).toHaveLength(1);
+		});
+
+		it('does not warn at build, since only the server phases check', () => {
+			loadConfigFor(PHASE_PRODUCTION_BUILD);
+
+			expect(warnings).toEqual([]);
+		});
+
+		it.each([[undefined], [''], ['true'], ['False'], ['1'], ['0']])('does not warn when the flag is %p', (flag) => {
+			if (flag === undefined) {
+				delete process.env.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED;
+			} else {
+				process.env.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED = flag;
+			}
+			if (flag === 'true' || flag === '1') {
+				Object.assign(process.env, signInSettings, { USHER_MANAGEMENT_API_URL: 'http://controller.test' });
+			}
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([]);
+		});
+	});
+
+	it('refuses to start the production server with management on and no Management API address', () => {
+		Object.assign(process.env, signInSettings, { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true' });
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).toThrow(
+			/Stage cannot start: USHER_MANAGEMENT_API_URL is required.*See docs\/deployment\.md#configuration$/,
+		);
+	});
+
+	it('refuses to start the development server with management on and sign-in off', () => {
+		Object.assign(process.env, managementOn);
+
+		expect(() => loadConfigFor(PHASE_DEVELOPMENT_SERVER)).toThrow(
+			/Stage cannot start: NEXT_PUBLIC_KEYCLOAK_HOST.*since management needs sign-in\. See docs\/deployment\.md#configuration$/,
+		);
+	});
+
+	it('builds with management on and nothing else set, since only the server phases check', () => {
+		Object.assign(process.env, { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true' });
+
+		expect(() => loadConfigFor(PHASE_PRODUCTION_BUILD)).not.toThrow();
 	});
 
 	it('builds without the settings or secrets, since images are built before they are injected', () => {

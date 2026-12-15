@@ -50,13 +50,33 @@ describe('isMethodAllowed', () => {
 describe('the Usher Management API route', () => {
 	const withManagement = buildProxyRoutes({
 		arrangerApi: 'http://arranger.test',
+		isManagementOn: true,
 		usherManagementApi: 'http://controller.test',
 	});
 	const management = findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, withManagement);
 
-	it('exists only when the Management API address is configured', () => {
-		expect(findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, routes)).toBeUndefined();
+	it('exists when management is on and the Management API address is configured', () => {
 		expect(management?.target).toBe('http://controller.test');
+	});
+
+	it('is absent when management is on without a Management API address', () => {
+		const withoutAddress = buildProxyRoutes({ arrangerApi: 'http://arranger.test', isManagementOn: true });
+
+		expect(
+			findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, withoutAddress),
+		).toBeUndefined();
+	});
+
+	it('is absent when management is off, even with a Management API address configured', () => {
+		const managementOff = buildProxyRoutes({
+			arrangerApi: 'http://arranger.test',
+			isManagementOn: false,
+			usherManagementApi: 'http://controller.test',
+		});
+
+		expect(
+			findProxyRoute(`${INTERNAL_API_PROXY.PROTECTED_USHER_MANAGEMENT}/admin/audit`, managementOff),
+		).toBeUndefined();
 	});
 
 	it('sends each request once, with the management credential, and lets a Bearer challenge reach the page', () => {

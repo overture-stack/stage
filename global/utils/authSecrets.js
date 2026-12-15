@@ -1,5 +1,7 @@
 // CommonJS, because next.config.js requires it.
 
+const { readBooleanSetting } = require('./booleanSetting');
+
 // Sign-in is on when all of these are set and off when none is; any other combination stops Stage from starting.
 const KEYCLOAK_SETTINGS = [
 	'NEXT_PUBLIC_KEYCLOAK_HOST',
@@ -33,17 +35,78 @@ const findAuthSecretProblems = (env) => {
 		: missing;
 };
 
+const MANAGEMENT_FLAG = 'NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED';
+
+// Settings read as booleans, whose unrecognized values are reported at startup rather than refused.
+const BOOLEAN_SETTINGS = [MANAGEMENT_FLAG];
+
 /**
- * Stops Stage from starting when some but not all Keycloak settings are set, or when sign-in is on without a
- * session secret that meets its rule. Naming what is missing is the whole message.
+ * Names each boolean setting in `env` whose value is not one `readBooleanSetting` accepts, so Stage reads it as off.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string[]}
+ */
+const findIgnoredBooleanSettings = (env) => BOOLEAN_SETTINGS.filter((name) => readBooleanSetting(env[name]).isIgnored);
+
+/**
+ * Describes each way `env` falls short of what management needs. Management is on when the flag reads as on, per
+ * `readBooleanSetting`; a value that reader ignores leaves it off and never stops Stage. With management on, the
+ * Management API address must be set, and so must the Keycloak settings, since management needs sign-in. Partial
+ * Keycloak settings are left to `findAuthSecretProblems`. Nothing is required with management off.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string[]}
+ */
+const findManagementProblems = (env) => {
+	if (!readBooleanSetting(env[MANAGEMENT_FLAG]).isOn) {
+		return [];
+	}
+	const missingAddress = env.USHER_MANAGEMENT_API_URL
+		? []
+		: [`USHER_MANAGEMENT_API_URL is required when ${MANAGEMENT_FLAG} is on`];
+	const isSignInOff = !KEYCLOAK_SETTINGS.some((name) => env[name]);
+	const missingSignIn = isSignInOff
+		? [
+				`${KEYCLOAK_SETTINGS.slice(0, -1).join(', ')} and ${KEYCLOAK_SETTINGS.slice(-1)} are required when ${MANAGEMENT_FLAG} is on, since management needs sign-in`,
+			]
+		: [];
+	return [...missingAddress, ...missingSignIn];
+};
+
+const CONFIGURATION_GUIDE = 'See docs/deployment.md#configuration';
+
+/** Logs one configuration warning to the server log as structured JSON, with a timestamp. */
+const warnConfiguration = (fields) => {
+	console.warn(JSON.stringify({ ...fields, timestamp: new Date().toISOString() }));
+};
+
+/**
+ * Warns about each boolean setting `findIgnoredBooleanSettings` names, once per call, naming the variable and the
+ * accepted values but never the value. Then stops Stage from starting when some but not all Keycloak settings are
+ * set, when sign-in is on without a session secret that meets its rule, or when the management settings fall short
+ * of what `findManagementProblems` describes. Naming what is missing is the whole message, and the guide that lists
+ * every combination follows it.
  *
  * @param {Record<string, string | undefined>} env
  */
 const assertAuthSecrets = (env) => {
-	const problems = findAuthSecretProblems(env);
-	if (problems.length > 0) {
-		throw new Error(`Stage cannot start with Keycloak sign-in: ${problems.join('; ')}. See docs/deployment.md#configuration`);
+	findIgnoredBooleanSettings(env).forEach((variable) =>
+		warnConfiguration({
+			accepted: 'true, false, 1 or 0',
+			event: 'config.boolean_value_ignored',
+			outcome: 'ignored',
+			reason: 'unrecognized_value',
+			variable,
+		}),
+	);
+	const signInProblems = findAuthSecretProblems(env);
+	if (signInProblems.length > 0) {
+		throw new Error(`Stage cannot start with Keycloak sign-in: ${signInProblems.join('; ')}. ${CONFIGURATION_GUIDE}`);
+	}
+	const managementProblems = findManagementProblems(env);
+	if (managementProblems.length > 0) {
+		throw new Error(`Stage cannot start: ${managementProblems.join('; ')}. ${CONFIGURATION_GUIDE}`);
 	}
 };
 
-module.exports = { assertAuthSecrets, findAuthSecretProblems };
+module.exports = { assertAuthSecrets, findAuthSecretProblems, findIgnoredBooleanSettings, findManagementProblems };

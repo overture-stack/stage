@@ -49,7 +49,8 @@ export type ManagementPageProps =
 	| { signInUrl: string; status: 'failed' };
 
 /**
- * Decides a management page before it renders: a person not signed in goes to sign in to Stage, one without a
+ * Decides a management page before it renders. With management off the page is not found, before any session is
+ * read. Otherwise a person not signed in goes to sign in to Stage, one without a
  * management sign-in goes to make one, and one whose last attempt failed is offered another rather than sent.
  */
 export const getManagementPageProps = async ({
@@ -59,10 +60,14 @@ export const getManagementPageProps = async ({
 }: Pick<GetServerSidePropsContext, 'req' | 'res' | 'resolvedUrl'>): Promise<
 	GetServerSidePropsResult<ManagementPageProps>
 > => {
+	const { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED, SESSION_ENCRYPTION_SECRET } = getConfig();
+	if (!NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED) {
+		return { notFound: true };
+	}
 	const state = await getManagementSignInState(req, res, resolvedUrl);
 	const subject = getRequestManagementSession(req)?.subject;
 	if (state.status === 'ready' && subject) {
-		return { props: { draftOwner: draftOwnerKey(subject, getConfig().SESSION_ENCRYPTION_SECRET), status: 'ready' } };
+		return { props: { draftOwner: draftOwnerKey(subject, SESSION_ENCRYPTION_SECRET), status: 'ready' } };
 	}
 	if (state.status === 'failed') {
 		return { props: { signInUrl: state.signInUrl, status: 'failed' } };

@@ -22,6 +22,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 import { getServerSession } from 'next-auth/next';
 
+import { getConfig } from '@/global/config';
 import { appendSetCookie } from '@/global/utils/appendSetCookie';
 import { getAuthOptions, getRequestManagementSession } from '@/global/utils/authOptions';
 import { managementSessions } from '@/global/utils/managementSessions';
@@ -42,6 +43,9 @@ import {
  * started from; a return that cannot be matched to a sign-in this browser started is refused with nothing stored.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+	if (!getConfig().NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED) {
+		return res.status(404).end();
+	}
 	if (req.method !== 'GET') {
 		res.setHeader('Allow', 'GET');
 		return res.status(405).end();

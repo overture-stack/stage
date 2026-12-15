@@ -21,15 +21,17 @@ export type ProxyRoute = {
 
 /**
  * The protected proxy's routes. Keycloak's token endpoint has none: the page never obtains a token. Keycloak API
- * keys can be listed and revoked but not created. The Usher Management API route exists only when
- * `USHER_MANAGEMENT_API_URL` is set. It forwards only the operations called by Usher's management UI, and Stage's
+ * keys can be listed and revoked but not created. The Usher Management API route exists only when management is on
+ * and `USHER_MANAGEMENT_API_URL` is set. It forwards only the operations called by Usher's management UI, and Stage's
  * own, and sends each request once.
  */
 export const buildProxyRoutes = ({
 	arrangerApi,
+	isManagementOn = false,
 	usherManagementApi = '',
 }: {
 	arrangerApi: string;
+	isManagementOn?: boolean;
 	usherManagementApi?: string;
 }): ProxyRoute[] => [
 	{ credential: 'session', prefix: INTERNAL_API_PROXY.PROTECTED_ARRANGER, resend: 'safe', target: arrangerApi },
@@ -40,7 +42,7 @@ export const buildProxyRoutes = ({
 		resend: 'never',
 		target: KEYCLOAK_API_KEY_ENDPOINT,
 	},
-	...(usherManagementApi
+	...(isManagementOn && usherManagementApi
 		? [
 				{
 					checkOperation: checkManagementOperation,

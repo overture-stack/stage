@@ -187,6 +187,7 @@ Sign-in, the user profile page and API-key listing need an identity provider, wh
      - Stage stops at start-up naming a missing setting or secret: set every variable in the block above, as [Configuration](./deployment.md#configuration) lists.
      - Keycloak reports an invalid redirect URI: the server is not on port `3000`, or `NEXTAUTH_URL` names another address.
      - An Arranger that checks access answers 401: the client's access tokens must name that Arranger as an audience, which the client's audience mappers in Keycloak decide.
+     - No Manage link appears: management is off until `NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED` is `true` and `USHER_MANAGEMENT_API_URL` is set, as [Configuration](./deployment.md#configuration) lists. A flag value Stage does not accept leaves management off, and the start-up log carries a `config.boolean_value_ignored` warning naming the variable.
      - Usher's management screens send you back to Keycloak and fail: add `http://localhost:3000/api/auth/management/callback` to the client's Valid redirect URIs, and add the `usher-management-api` client scope as Optional, not Default.
      - The first management sign-in after `npm run dev` starts returns an error: the development server compiles the sign-in routes on first use and forgets the sign-in in progress, so sign in to manage again.
 

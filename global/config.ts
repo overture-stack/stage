@@ -21,6 +21,8 @@
 
 import getNextConfig from 'next/config';
 
+import { readBooleanSetting } from './utils/booleanSetting';
+
 // Keycloak's default SSO session idle limit.
 const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60;
 
@@ -48,7 +50,7 @@ export const getConfig = () => {
 		NEXT_PUBLIC_LAB_NAME: publicConfig.NEXT_PUBLIC_LAB_NAME || 'Overture Stage UI',
 		NEXT_PUBLIC_LOGO_FILENAME: publicConfig.NEXT_PUBLIC_LOGO_FILENAME,
 		NEXT_PUBLIC_UI_VERSION: publicConfig.NEXT_PUBLIC_UI_VERSION || '',
-		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: publicConfig.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED === 'true',
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: readBooleanSetting(publicConfig.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED).isOn,
 		SESSION_ENCRYPTION_SECRET: process.env.SESSION_ENCRYPTION_SECRET || '',
 		SESSION_IDLE_TIMEOUT_SECONDS: positiveWholeNumber(
 			process.env.SESSION_IDLE_TIMEOUT_SECONDS,

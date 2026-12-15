@@ -30,12 +30,6 @@ proxy.on('proxyRes', (proxyResponse, req, res) => {
 	}).catch((error) => failProxyResponse(res as NextApiResponse, error, 'proxy.relay_failed'));
 });
 
-const { NEXT_PUBLIC_ARRANGER_API, NEXTAUTH_PUBLIC_URL, USHER_MANAGEMENT_API_URL } = getConfig();
-const routes = buildProxyRoutes({
-	arrangerApi: NEXT_PUBLIC_ARRANGER_API,
-	usherManagementApi: USHER_MANAGEMENT_API_URL,
-});
-
 // The body is read raw rather than parsed, so it reaches the upstream byte for byte, and can be sent again after
 // a renewal.
 export const config = {
@@ -47,6 +41,14 @@ export const config = {
 };
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+	// Configuration is read here, per request, never at import, so no setting is frozen into module state.
+	const { NEXT_PUBLIC_ARRANGER_API, NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED, NEXTAUTH_PUBLIC_URL, USHER_MANAGEMENT_API_URL } =
+		getConfig();
+	const routes = buildProxyRoutes({
+		arrangerApi: NEXT_PUBLIC_ARRANGER_API,
+		isManagementOn: NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED,
+		usherManagementApi: USHER_MANAGEMENT_API_URL,
+	});
 	const route = findProxyRoute(req.url, routes);
 	if (!route) {
 		return res.status(404).end();

@@ -2,6 +2,7 @@
 // served as a route, and Stage sets no `pageExtensions` that would exclude test files.
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { getConfig } from '@/global/config';
 import callbackHandler from '@/pages/api/auth/management/callback';
 import signInHandler from '@/pages/api/auth/management/signin';
 
@@ -10,12 +11,15 @@ const SESSION = { id: 'management-session-1', subject: 'user-1' };
 const RENEWED_SESSION_COOKIE = 'next-auth.session-token=renewed; Path=/; HttpOnly';
 
 jest.mock('@/global/config', () => ({
-	getConfig: () => ({
+	getConfig: jest.fn(() => ({
 		NEXT_PUBLIC_KEYCLOAK_HOST: 'https://keycloak.example',
 		NEXT_PUBLIC_KEYCLOAK_REALM: 'realm',
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: true,
 		NEXTAUTH_PUBLIC_URL: 'https://stage.example',
-	}),
+	})),
 }));
+const mockedGetConfig = getConfig as jest.Mock;
+const configWithManagementOn = mockedGetConfig.getMockImplementation();
 
 // NextAuth renews the Stage session while reading it, writing the renewed session cookie to the response.
 jest.mock('next-auth/next', () => ({
@@ -138,5 +142,42 @@ describe('management sign-in routes', () => {
 
 		expect(sent).toMatchObject({ body: { error: 'sign_in_not_completed' }, status: 400 });
 		expect(cookies()).toEqual([]);
+	});
+});
+
+describe('management sign-in routes with management off', () => {
+	const getServerSession = jest.requireMock('next-auth/next').getServerSession as jest.Mock;
+
+	beforeEach(() => {
+		getServerSession.mockClear();
+		mockedGetConfig.mockImplementation(() => ({
+			...configWithManagementOn?.(),
+			NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: false,
+		}));
+	});
+	afterEach(() => mockedGetConfig.mockImplementation(configWithManagementOn));
+
+	it.each([
+		['signin', signInHandler],
+		['callback', callbackHandler],
+	])('%s answers 404 before reading any session', async (_, handler) => {
+		const { cookies, res, sent } = fakeResponse();
+
+		await handler(fakeRequest({ returnTo: '/manage' }), res);
+
+		expect(sent.status).toBe(404);
+		expect(getServerSession).not.toHaveBeenCalled();
+		expect(cookies()).toEqual([]);
+	});
+
+	it.each([
+		['signin', signInHandler],
+		['callback', callbackHandler],
+	])('%s answers 404 rather than 405 to a method other than GET', async (_, handler) => {
+		const { res, sent } = fakeResponse();
+
+		await handler({ ...fakeRequest({}), method: 'POST' } as unknown as NextApiRequest, res);
+
+		expect(sent.status).toBe(404);
 	});
 });
