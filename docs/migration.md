@@ -6,9 +6,9 @@ These changes apply to deployments that sign in, through EGO or Keycloak. Deploy
 
 ### EGO sign-in is removed {#ego-removed}
 
-**What changed:** Keycloak is the only sign-in Stage offers, and Stage's Keycloak settings turn it on, as [Configuration](./deployment.md#configuration) describes. These variables are no longer read: `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY`, `NEXT_PUBLIC_SSO_PROVIDERS` and `ACCESSTOKEN_ENCRYPTION_SECRET`. A session someone held through EGO before the upgrade ends, and they are asked to sign in again.
+**What changed:** Keycloak is the only sign-in Stage offers, and Stage's Keycloak settings turn it on, as [Configuration](./deployment.md#configuration) describes. These variables are no longer read: `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY` and `NEXT_PUBLIC_SSO_PROVIDERS`. A session someone held through EGO before the upgrade ends, and they are asked to sign in again.
 
-**How to tell you are affected:** your deployment sets the EGO variables above. Without the Keycloak settings, Stage starts with sign-in off, so nobody can sign in.
+**How to tell you are affected:** your deployment sets the EGO variables above. At startup Stage logs a `config.variable_unread` warning for each one still set, reading "is no longer read and has no effect: remove it", and keeps starting. Without the Keycloak settings, it starts with sign-in off, so nobody can sign in.
 
 **What to do:** switch the deployment to Keycloak before taking this release:
 

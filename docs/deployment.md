@@ -11,6 +11,8 @@ Each feature below is on or off according to the settings Stage finds when it st
 
 With sign-in off, Stage hides its login and profile controls, its `/login` and `/user` pages answer 404, and no secret is required. Each secret's use and the cost of changing it: [Secrets](./secrets.md).
 
+Stage no longer reads the EGO variables `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY` and `NEXT_PUBLIC_SSO_PROVIDERS`. One still set does not stop Stage; it logs a warning at startup naming the variable, as [EGO sign-in is removed](./migration.md#ego-removed) describes.
+
 With management off, Stage shows no Manage link and no grants on the profile page, the `/manage` pages and the management sign-in routes answer 404, and the protected proxy forwards nothing to the Management API. `USHER_MANAGEMENT_API_URL` may be set or unset then, and nothing about management is required.
 
 ## Run one copy of Stage {#single-replica}

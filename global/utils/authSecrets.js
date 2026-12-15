@@ -75,6 +75,22 @@ const findManagementProblems = (env) => {
 
 const CONFIGURATION_GUIDE = 'See docs/deployment.md#configuration';
 
+// Read by releases before Keycloak became the only sign-in, and by nothing since. See docs/migration.md#ego-removed.
+const RETIRED_VARIABLES = [
+	'EGO_PUBLIC_KEY',
+	'NEXT_PUBLIC_EGO_API_ROOT',
+	'NEXT_PUBLIC_EGO_CLIENT_ID',
+	'NEXT_PUBLIC_SSO_PROVIDERS',
+];
+
+/**
+ * Names each retired variable that `env` still sets to a value that is not blank once trimmed.
+ *
+ * @param {Record<string, string | undefined>} env
+ * @returns {string[]}
+ */
+const findRetiredVariables = (env) => RETIRED_VARIABLES.filter((name) => (env[name] || '').trim() !== '');
+
 /** Logs one configuration warning to the server log as structured JSON, with a timestamp. */
 const warnConfiguration = (fields) => {
 	console.warn(JSON.stringify({ ...fields, timestamp: new Date().toISOString() }));
@@ -82,10 +98,11 @@ const warnConfiguration = (fields) => {
 
 /**
  * Warns about each boolean setting `findIgnoredBooleanSettings` names, once per call, naming the variable and the
- * accepted values but never the value. Then stops Stage from starting when some but not all Keycloak settings are
- * set, when sign-in is on without a session secret that meets its rule, or when the management settings fall short
- * of what `findManagementProblems` describes. Naming what is missing is the whole message, and the guide that lists
- * every combination follows it.
+ * accepted values but never the value. Warns the same way about each variable `findRetiredVariables` names, in text
+ * built from the variable's name alone, since a retired variable can hold a secret. Then stops Stage from starting
+ * when some but not all Keycloak settings are set, when sign-in is on without a session secret that meets its rule,
+ * or when the management settings fall short of what `findManagementProblems` describes. Naming what is missing is
+ * the whole message, and the guide that lists every combination follows it.
  *
  * @param {Record<string, string | undefined>} env
  */
@@ -99,6 +116,15 @@ const assertAuthSecrets = (env) => {
 			variable,
 		}),
 	);
+	findRetiredVariables(env).forEach((variable) =>
+		warnConfiguration({
+			event: 'config.variable_unread',
+			message: `${variable} is no longer read and has no effect: remove it. See docs/migration.md#ego-removed`,
+			outcome: 'ignored',
+			reason: 'retired_variable',
+			variable,
+		}),
+	);
 	const signInProblems = findAuthSecretProblems(env);
 	if (signInProblems.length > 0) {
 		throw new Error(`Stage cannot start with Keycloak sign-in: ${signInProblems.join('; ')}. ${CONFIGURATION_GUIDE}`);
@@ -109,4 +135,10 @@ const assertAuthSecrets = (env) => {
 	}
 };
 
-module.exports = { assertAuthSecrets, findAuthSecretProblems, findIgnoredBooleanSettings, findManagementProblems };
+module.exports = {
+	assertAuthSecrets,
+	findAuthSecretProblems,
+	findIgnoredBooleanSettings,
+	findManagementProblems,
+	findRetiredVariables,
+};

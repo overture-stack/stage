@@ -4,7 +4,12 @@ const {
 	PHASE_PRODUCTION_SERVER,
 } = require('next/constants');
 
-const { findAuthSecretProblems, findIgnoredBooleanSettings, findManagementProblems } = require('./authSecrets');
+const {
+	findAuthSecretProblems,
+	findIgnoredBooleanSettings,
+	findManagementProblems,
+	findRetiredVariables,
+} = require('./authSecrets');
 
 const sessionSecretOfLength = (length) => 's'.repeat(length);
 
@@ -167,8 +172,37 @@ describe('findIgnoredBooleanSettings', () => {
 	});
 });
 
+const retiredVariables = [
+	'EGO_PUBLIC_KEY',
+	'NEXT_PUBLIC_EGO_API_ROOT',
+	'NEXT_PUBLIC_EGO_CLIENT_ID',
+	'NEXT_PUBLIC_SSO_PROVIDERS',
+];
+
+describe('findRetiredVariables', () => {
+	it.each(retiredVariables)('names %s when it holds a value', (name) => {
+		expect(findRetiredVariables({ [name]: 'a-value' })).toEqual([name]);
+	});
+
+	it.each([[''], ['   '], ['\t\n'], [undefined]])('names nothing for a value of %p', (value) => {
+		expect(findRetiredVariables(Object.fromEntries(retiredVariables.map((name) => [name, value])))).toEqual([]);
+	});
+
+	it('names every retired variable that holds a value, and no other', () => {
+		expect(
+			findRetiredVariables({
+				...keycloakSettings,
+				ACCESSTOKEN_ENCRYPTION_SECRET: 'never-released',
+				EGO_PUBLIC_KEY: 'key',
+				NEXT_PUBLIC_AUTH_PROVIDER: 'ego',
+			}),
+		).toEqual(['EGO_PUBLIC_KEY']);
+	});
+});
+
 describe('Stage startup', () => {
 	const managedVariables = [
+		...retiredVariables,
 		...Object.keys(keycloakSettings),
 		'NEXT_PUBLIC_AUTH_PROVIDER',
 		'NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED',
@@ -351,6 +385,96 @@ describe('Stage startup', () => {
 		Object.assign(process.env, { NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: 'true' });
 
 		expect(() => loadConfigFor(PHASE_PRODUCTION_BUILD)).not.toThrow();
+	});
+
+	describe('when retired EGO variables are still set', () => {
+		const secretLikeValue = 'sk-retired-9f3a7c1e5b2d';
+		let warnings;
+
+		beforeEach(() => {
+			warnings = [];
+			jest.spyOn(console, 'warn').mockImplementation((line) => warnings.push(JSON.parse(line)));
+		});
+
+		afterEach(() => jest.restoreAllMocks());
+
+		it.each(retiredVariables)('warns once that %s is no longer read, linking the migration entry', (name) => {
+			process.env[name] = secretLikeValue;
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([
+				expect.objectContaining({
+					event: 'config.variable_unread',
+					message: `${name} is no longer read and has no effect: remove it. See docs/migration.md#ego-removed`,
+					variable: name,
+				}),
+			]);
+		});
+
+		it('warns once for each retired variable that is set, and no more', () => {
+			retiredVariables.forEach((name) => (process.env[name] = secretLikeValue));
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings.map((warning) => warning.variable).sort()).toEqual([...retiredVariables].sort());
+		});
+
+		it('writes no value into any warning', () => {
+			retiredVariables.forEach((name) => (process.env[name] = secretLikeValue));
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(JSON.stringify(warnings)).not.toContain(secretLikeValue);
+		});
+
+		it('warns in the development server too', () => {
+			process.env.EGO_PUBLIC_KEY = secretLikeValue;
+
+			loadConfigFor(PHASE_DEVELOPMENT_SERVER);
+
+			expect(warnings).toHaveLength(1);
+		});
+
+		it.each([[''], ['   ']])('warns of nothing when the variables hold %p', (value) => {
+			retiredVariables.forEach((name) => (process.env[name] = value));
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([]);
+		});
+
+		it('warns of nothing when none is set', () => {
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([]);
+		});
+
+		it('does not warn at build, since only the server phases check', () => {
+			retiredVariables.forEach((name) => (process.env[name] = secretLikeValue));
+
+			loadConfigFor(PHASE_PRODUCTION_BUILD);
+
+			expect(warnings).toEqual([]);
+		});
+
+		it('still starts with all of them set, with or without sign-in', () => {
+			retiredVariables.forEach((name) => (process.env[name] = secretLikeValue));
+
+			expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+
+			Object.assign(process.env, signInSettings);
+
+			expect(() => loadConfigFor(PHASE_PRODUCTION_SERVER)).not.toThrow();
+		});
+
+		it('does not warn of NEXT_PUBLIC_AUTH_PROVIDER, which never shipped in a release', () => {
+			process.env.NEXT_PUBLIC_AUTH_PROVIDER = 'ego';
+
+			loadConfigFor(PHASE_PRODUCTION_SERVER);
+
+			expect(warnings).toEqual([]);
+		});
 	});
 
 	it('builds without the settings or secrets, since images are built before they are injected', () => {
