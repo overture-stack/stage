@@ -84,8 +84,7 @@ Stage is the front-end scaffolding for an Overture portal. Its explorer page is 
           NEXT_PUBLIC_ADMIN_EMAIL=contact@overture.bio
           NEXT_PUBLIC_DEBUG=true
 
-          # Auth: left unset because this stack ships no identity provider
-          NEXT_PUBLIC_AUTH_PROVIDER=
+          # Auth: no Keycloak settings, because this stack ships no identity provider
           SESSION_ENCRYPTION_SECRET=this_is_a_super_secret_secret
 
           # Arranger Variables
@@ -105,8 +104,8 @@ Stage is the front-end scaffolding for an Overture portal. Its explorer page is 
 
             - **Auth Variables**
 
-               - `NEXT_PUBLIC_AUTH_PROVIDER`: Selects the identity provider: `keycloak`, the only one Stage offers, or unset for no sign-in. Left empty here: this stack ships no identity provider, and Stage hides its login and profile controls when this is unset. To develop against Keycloak, set this to `keycloak`, populate the `NEXT_PUBLIC_KEYCLOAK_*` variables and `KEYCLOAK_CLIENT_SECRET` from the template, and supply a Keycloak instance yourself.
-               - `SESSION_ENCRYPTION_SECRET`: Encrypts the session cookie. With Keycloak sign-in it must be a random value of at least 32 characters, or Stage refuses to start. The placeholder above is shorter, which this stack allows only because it runs without an identity provider.
+               - This stack sets no Keycloak settings, so sign-in is off: Stage hides its login and profile controls, and its `/login` and `/user` pages answer 404, as [Configuration](./deployment.md#configuration) describes. To develop against Keycloak, follow [Signing in through a shared Keycloak](#signing-in-through-a-shared-keycloak).
+               - `SESSION_ENCRYPTION_SECRET`: Encrypts the session cookie. With sign-in on it must be a random value of at least 32 characters. The placeholder above is shorter, which this stack allows only because sign-in is off.
                - What each secret requires in a deployment, and what changing one costs: [Secrets](./secrets.md).
 
             - **Arranger Variables**
@@ -169,7 +168,6 @@ Sign-in, the user profile page and API-key listing need an identity provider, wh
 
     ```
     NEXTAUTH_URL=http://localhost:3000/api/auth
-    NEXT_PUBLIC_AUTH_PROVIDER=keycloak
     NEXT_PUBLIC_KEYCLOAK_HOST=<your Keycloak address>
     NEXT_PUBLIC_KEYCLOAK_REALM=<your realm>
     NEXT_PUBLIC_KEYCLOAK_CLIENT_ID=<your-local-client-id>
@@ -186,9 +184,12 @@ Sign-in, the user profile page and API-key listing need an identity provider, wh
 3. Open `http://localhost:3000`, press **Log in**, and sign in with your account in that realm.
    - Expected result: you return to the explorer signed in, and the explorer sends your searches through Stage's protected proxy with your access token.
    - Troubleshooting:
-     - Stage stops at start-up naming a secret: set `KEYCLOAK_CLIENT_SECRET`, and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters.
+     - Stage stops at start-up naming a missing setting or secret: set every variable in the block above, as [Configuration](./deployment.md#configuration) lists.
      - Keycloak reports an invalid redirect URI: the server is not on port `3000`, or `NEXTAUTH_URL` names another address.
      - An Arranger that checks access answers 401: the client's access tokens must name that Arranger as an audience, which the client's audience mappers in Keycloak decide.
+     - No Manage link appears: management is off until `NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED` is `true` and `USHER_MANAGEMENT_API_URL` is set, as [Configuration](./deployment.md#configuration) lists. A flag value Stage does not accept leaves management off, and the start-up log carries a `config.boolean_value_ignored` warning naming the variable.
+     - Usher's management screens send you back to Keycloak and fail: add `http://localhost:3000/api/auth/management/callback` to the client's Valid redirect URIs, and add the `usher-management-api` client scope as Optional, not Default.
+     - The first management sign-in after `npm run dev` starts returns an error: the development server compiles the sign-in routes on first use and forgets the sign-in in progress, so sign in to manage again.
 
 What each secret requires, and what changing one costs: [Secrets](./secrets.md).
 

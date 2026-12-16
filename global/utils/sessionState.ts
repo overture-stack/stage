@@ -1,5 +1,5 @@
 import { ProviderType, UserStatus, UserType, UserWithId } from '../types';
-import { AUTH_PROVIDER, SESSION_ENDED } from './constants';
+import { SESSION_ENDED } from './constants';
 
 /** What a page does about its session: nothing, send a protected page to sign-in, or sign out an ended session. */
 export type SessionAction = 'none' | 'redirect-to-login' | 'sign-out';
@@ -28,10 +28,10 @@ export const sessionAction = ({
 	return isUsable || isPublicPage ? 'none' : 'redirect-to-login';
 };
 
-/** The signed-in person shown by the page, or nobody when sign-in is not configured, there is no session, or it has ended. */
-export const userFromSession = (authProvider: string, session: any): UserWithId | undefined => {
+/** The signed-in person shown by the page, or nobody when sign-in is off, there is no session, or it has ended. */
+export const userFromSession = (isSignInOn: boolean, session: any): UserWithId | undefined => {
 	const isKeycloakSessionActive = Boolean(session?.account) && session?.error !== SESSION_ENDED;
-	if (authProvider === AUTH_PROVIDER.KEYCLOAK && isKeycloakSessionActive) {
+	if (isSignInOn && isKeycloakSessionActive) {
 		return {
 			createdAt: 0,
 			email: session.user?.email,

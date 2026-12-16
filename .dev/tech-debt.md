@@ -47,8 +47,8 @@ fix: adopt `@overture-stack/sqon` and delete `components/pages/explorer/sqonType
 standalone: yes
 context: confirmed 2026-09-30 by SQON against the package's own operator constants. Of the private type's array operators, `in` is canonical, **`is` is not a SQON operator at all**, and `filter` exists only as an alias for `wildcard`, which takes a text pattern across several field names rather than a list of values on one field, so it sits in the wrong group. The scalar operators `>=`, `<=`, `>`, `<` are real, as aliases. Missing entirely: `not-in`, `some-not-in`, `all`, `between`, the canonical `gt`/`gte`/`lt`/`lte`, and the `=`/`==`/`===`/`!=`/`!==` aliases. Stage declares no SQON dependency, so it currently has no way to reach the real types; the deep import is self-inflicted, since a public export is available. **A conditional worth keeping visible:** Stage emits no empty SQON groups today only because it uses arranger-components' merge path, which normalizes an emptied group to `null`. Its `AdvancedSqonBuilder` and synthetic-to-real conversion leave emptied groups in place, so adopting that component would begin writing empty groups into the `filters` URL parameter, whose serializer writes any truthy value.
 
-### Three module-scope `getConfig()` reads freeze configuration at import
-fix: move each to the application boundary and pass the value inward, per `AGENTS.md` § Critical constraints ("library/module code must not read from the environment; configuration belongs at the application boundary, passed in as typed parameters"). All three freeze ordinary config, none a secret: `pages/api/[...proxy].ts` and `pages/api/protected/[...proxy].ts` (the Arranger API target), and `global/utils/constants.ts` (the Keycloak issuer and API-key URLs, computed at import). Call sites that read config inside a function or component body are fine as they are.
+### Two module-scope `getConfig()` reads freeze configuration at import
+fix: move each to the application boundary and pass the value inward, per `AGENTS.md` § Critical constraints ("library/module code must not read from the environment; configuration belongs at the application boundary, passed in as typed parameters"). Both freeze ordinary config, neither a secret: `pages/api/[...proxy].ts` (the Arranger API target) and `global/utils/constants.ts` (the Keycloak issuer and API-key URLs, computed at import). Call sites that read config inside a function or component body are fine as they are.
 standalone: yes; each site is independent and they can be done piecemeal
 context: surfaced 2026-09-21 from an atlas page a sibling-portal session left in this repo (`.dev/docs/atlas/system-alert-config.md`), documenting how a module-scope config read froze an alert-banner value at import and made it awkward to test.
 
@@ -101,3 +101,16 @@ context: PR #257 approved to merge with this pin in place; tracked here so it is
 fix: replace it with Base UI's Tooltip (`@base-ui/react`), the primitive layer under shadcn, Stage's chosen component foundation (`.dev/docs/atlas/roadmap/ui-component-library.md`), wherever Stage renders a tooltip, and check that Arranger's components no longer need it before removing the dependency.
 standalone: yes
 context: `react-tippy` 1.4.0 has had no release since 2020 and still runs on `popper.js` 1. It declares no React peer range, so npm installs it on any React version, and React 19 breaks it: it calls `ReactDOM.render` and `unmountComponentAtNode`, both removed in React 19, so it has to go before Stage moves to React 19. Its missing `children` type is declared in `components/pages/user/react-tippy.d.ts`, which goes with it. Arranger's components depend on it too, so removing it from Stage's `package.json` alone does not drop it from the install.
+
+### `openid-client` is pinned to 5.x, a line that no longer receives releases
+fix: move management sign-in to `openid-client` 6, or whatever OpenID Connect client the replacement stack uses, when Stage leaves next-auth 4.
+standalone: no
+context: management sign-in uses `openid-client` directly, pinned to 5.5.0 because next-auth 4 resolves that version. The 5.x line has had no release since 5.7.1 in November 2024, while the project releases 6.x, which is ESM-only with a different API. The repository is active, so this is an unsupported major rather than an abandoned dependency.
+
+### The public Arranger proxy must answer a failure with a fixed body
+fix: in `pages/api/[...proxy].ts`, answer an upstream failure with a fixed JSON body naming its code, as the protected proxy's `failProxyResponse` does, and keep the detail on the server as a structured event like `logProxyEvent`'s. Test: a failing upstream yields exactly that body, and the detail appears only in the server log.
+standalone: yes
+
+### Both proxies must time out their upstream requests
+fix: give the `proxy.web` calls in `pages/api/[...proxy].ts` and `pages/api/protected/[...proxy].ts` an upstream timeout of 10 seconds, the limit of Keycloak's token calls (`KEYCLOAK_REQUEST_TIMEOUT_MS`), and answer 504 with a fixed body naming its code when it expires. The session package adopts the same rule for the routes it takes over, so the protected proxy's half arrives with Stage's move onto it if that comes first. Test: an upstream that never answers yields that 504 once the limit passes.
+standalone: yes

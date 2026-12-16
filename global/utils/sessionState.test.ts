@@ -34,7 +34,7 @@ describe('userFromSession', () => {
 	};
 
 	it('describes the signed-in person for an active Keycloak session', () => {
-		expect(userFromSession(AUTH_PROVIDER.KEYCLOAK, keycloakSession)).toMatchObject({
+		expect(userFromSession(true, keycloakSession)).toMatchObject({
 			email: 'ada@example.org',
 			firstName: 'Ada',
 			id: 'user-1',
@@ -44,14 +44,14 @@ describe('userFromSession', () => {
 	});
 
 	it('describes nobody once the Keycloak session has ended', () => {
-		expect(userFromSession(AUTH_PROVIDER.KEYCLOAK, { ...keycloakSession, error: SESSION_ENDED })).toBeUndefined();
+		expect(userFromSession(true, { ...keycloakSession, error: SESSION_ENDED })).toBeUndefined();
 	});
 
 	it('describes nobody when there is no session', () => {
-		expect(userFromSession(AUTH_PROVIDER.KEYCLOAK, null)).toBeUndefined();
+		expect(userFromSession(true, null)).toBeUndefined();
 	});
 
-	it('describes nobody when sign-in is not configured, whatever the session holds', () => {
-		expect(userFromSession('', keycloakSession)).toBeUndefined();
+	it('describes nobody when sign-in is off, whatever the session holds', () => {
+		expect(userFromSession(false, keycloakSession)).toBeUndefined();
 	});
 });

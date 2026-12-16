@@ -21,6 +21,8 @@
 
 import getNextConfig from 'next/config';
 
+import { readBooleanSetting } from './utils/booleanSetting';
+
 // Keycloak's default SSO session idle limit.
 const DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS = 30 * 60;
 
@@ -40,7 +42,6 @@ export const getConfig = () => {
 		NEXT_PUBLIC_ARRANGER_API: publicConfig.NEXT_PUBLIC_ARRANGER_API || 'http://localhost:5050',
 		NEXT_PUBLIC_ARRANGER_CATALOGUES: publicConfig.NEXT_PUBLIC_ARRANGER_CATALOGUES || '',
 		NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS: publicConfig.NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS || '',
-		NEXT_PUBLIC_AUTH_PROVIDER: (publicConfig.NEXT_PUBLIC_AUTH_PROVIDER || '').toLowerCase() || '',
 		NEXT_PUBLIC_BASE_PATH: publicConfig.NEXT_PUBLIC_BASE_PATH || '/',
 		NEXT_PUBLIC_DEBUG: (publicConfig.NEXT_PUBLIC_DEBUG || '').toLowerCase() === 'true',
 		NEXT_PUBLIC_KEYCLOAK_CLIENT_ID: publicConfig.NEXT_PUBLIC_KEYCLOAK_CLIENT_ID || '',
@@ -49,17 +50,18 @@ export const getConfig = () => {
 		NEXT_PUBLIC_LAB_NAME: publicConfig.NEXT_PUBLIC_LAB_NAME || 'Overture Stage UI',
 		NEXT_PUBLIC_LOGO_FILENAME: publicConfig.NEXT_PUBLIC_LOGO_FILENAME,
 		NEXT_PUBLIC_UI_VERSION: publicConfig.NEXT_PUBLIC_UI_VERSION || '',
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: readBooleanSetting(publicConfig.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED).isOn,
 		SESSION_ENCRYPTION_SECRET: process.env.SESSION_ENCRYPTION_SECRET || '',
 		SESSION_IDLE_TIMEOUT_SECONDS: positiveWholeNumber(
 			process.env.SESSION_IDLE_TIMEOUT_SECONDS,
 			DEFAULT_SESSION_IDLE_TIMEOUT_SECONDS,
 		),
+		USHER_MANAGEMENT_API_URL: process.env.USHER_MANAGEMENT_API_URL || '',
 	} as {
 		KEYCLOAK_CLIENT_SECRET: string;
 		NEXTAUTH_PUBLIC_URL: string;
 		NEXTAUTH_URL: string;
 		NEXT_PUBLIC_ADMIN_EMAIL: string;
-		NEXT_PUBLIC_AUTH_PROVIDER: string;
 		NEXT_PUBLIC_ARRANGER_API: string;
 		NEXT_PUBLIC_ARRANGER_CATALOGUES: string;
 		NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS: string;
@@ -71,7 +73,9 @@ export const getConfig = () => {
 		NEXT_PUBLIC_LAB_NAME: string;
 		NEXT_PUBLIC_LOGO_FILENAME: string;
 		NEXT_PUBLIC_UI_VERSION: string;
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: boolean;
 		SESSION_ENCRYPTION_SECRET: string;
 		SESSION_IDLE_TIMEOUT_SECONDS: number;
+		USHER_MANAGEMENT_API_URL: string;
 	};
 };

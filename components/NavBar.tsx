@@ -33,6 +33,7 @@ import { isAccessDenied } from '../global/utils/explorerAccess';
 import { StyledLinkAsButton, InternalLink as Link } from './Link';
 import { EXPLORER_PATH, LOGIN_PATH, USER_PATH } from '../global/utils/constants';
 import { getConfig } from '../global/config';
+import { isSignInOn } from '../global/utils/isSignInOn';
 
 const NavBar: React.ComponentType = () => {
 	const { accessProblem, user } = useAuthContext();
@@ -42,7 +43,6 @@ const NavBar: React.ComponentType = () => {
 	const theme: typeof defaultTheme = useTheme();
 
 	const {
-		NEXT_PUBLIC_AUTH_PROVIDER,
 		NEXT_PUBLIC_LAB_NAME,
 		NEXT_PUBLIC_LOGO_FILENAME,
 		NEXT_PUBLIC_BASE_PATH,
@@ -130,7 +130,7 @@ const NavBar: React.ComponentType = () => {
 					<ExplorerNavItem />
 				</div>
 
-				{NEXT_PUBLIC_AUTH_PROVIDER &&
+				{isSignInOn() &&
 					(user && isSignOutOnly ? (
 						<div
 							css={css`

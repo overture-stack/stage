@@ -1,14 +1,21 @@
 import axios from 'axios';
 
-import { getAuthOptions, getRequestKeycloakAuth, requestForcedRenewal } from './authOptions';
+import {
+	getAuthOptions,
+	getRequestKeycloakAuth,
+	getRequestManagementSession,
+	requestForcedRenewal,
+} from './authOptions';
 import { SESSION_ENDED } from './constants';
 import { endKeycloakSession, requestKeycloakTokens } from './keycloakUtils';
+import { managementSessions } from './managementSessions';
 
 jest.mock('axios');
 jest.mock('./keycloakUtils', () => ({
 	endKeycloakSession: jest.fn(),
 	requestKeycloakTokens: jest.fn(),
 }));
+jest.mock('./managementSessions', () => ({ managementSessions: { end: jest.fn() } }));
 
 const mockedRequestTokens = requestKeycloakTokens as jest.MockedFunction<typeof requestKeycloakTokens>;
 const mockedEndSession = endKeycloakSession as jest.MockedFunction<typeof endKeycloakSession>;
@@ -197,7 +204,7 @@ describe('Keycloak unavailable during renewal', () => {
 
 		const result = await runJwt(request(), { token });
 
-		expect(result).toEqual(token);
+		expect(result).toEqual({ ...token, managementSessionId: expect.any(String) });
 	});
 
 	it('renews on a later read once Keycloak answers again', async () => {
@@ -393,5 +400,54 @@ describe('session idle limit', () => {
 		process.env.SESSION_IDLE_TIMEOUT_SECONDS = 'thirty';
 
 		expect(getAuthOptions(request()).session?.maxAge).toBe(30 * 60);
+	});
+});
+
+describe('management session', () => {
+	it('is given a random id at sign-in, kept on the session token and recorded for the request with the subject', async () => {
+		const { account, profile } = keycloakToken();
+		const req = request();
+
+		const token = await runJwt(req, { account, profile, token: { sub: 'user-1' }, trigger: 'signIn' });
+
+		expect(token.managementSessionId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(getRequestManagementSession(req)).toEqual({ id: token.managementSessionId, subject: 'user-1' });
+	});
+
+	it('keeps its id across session reads', async () => {
+		const token = await runJwt(request(), { token: { ...keycloakToken(), managementSessionId: 'management-1' } });
+
+		expect(token.managementSessionId).toBe('management-1');
+	});
+
+	it('is given an id on the next read of a session signed in before management sessions existed', async () => {
+		const token = await runJwt(request(), { token: keycloakToken() });
+
+		expect(token.managementSessionId).toMatch(/^[0-9a-f-]{36}$/);
+	});
+
+	it('ends with the Stage session, and is absent for the request', async () => {
+		mockedRequestTokens.mockResolvedValue({ ok: false, outcome: 'refused', reason: 'invalid_grant' });
+		jest.spyOn(console, 'error').mockImplementation(() => undefined);
+		const req = request();
+
+		await runJwt(req, { token: { ...keycloakToken({ expiresIn: 30 }), managementSessionId: 'management-1' } });
+
+		expect(managementSessions.end).toHaveBeenCalledWith('management-1');
+		expect(getRequestManagementSession(req)).toBeUndefined();
+	});
+
+	it('ends when the person signs out of Stage', async () => {
+		mockedEndSession.mockResolvedValue({ ok: true });
+
+		await runSignOutEvent(request(), { ...keycloakToken(), managementSessionId: 'management-1' });
+
+		expect(managementSessions.end).toHaveBeenCalledWith('management-1');
+	});
+
+	it('keeps its id out of the session sent to the browser', async () => {
+		const session = await runSession(request(), { ...keycloakToken(), managementSessionId: 'management-1' });
+
+		expect(JSON.stringify(session)).not.toContain('management-1');
 	});
 });

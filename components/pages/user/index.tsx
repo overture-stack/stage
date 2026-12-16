@@ -28,12 +28,12 @@ import defaultTheme from '../../theme';
 import useAuthContext from '../../../global/hooks/useAuthContext';
 import AuthenticatedBadge from './AuthenticatedBadge';
 import ApiTokenInfo from './ApiTokenInfo';
+import OwnGrants from './OwnGrants';
 
 const StyledPageLayout = styled(PageLayout)`
-	${({ theme }: { theme: typeof defaultTheme }) =>
-		css`
-			background-color: ${theme.colors.white};
-		`}
+	${({ theme }: { theme: typeof defaultTheme }) => css`
+		background-color: ${theme.colors.white};
+	`}
 `;
 
 const FlexDiv = styled('div')`
@@ -107,6 +107,7 @@ const UserComponent = () => {
 							</FlexDiv>
 							<AuthenticatedBadge provider={user.providerType} />
 						</UserInfoContainer>
+						<OwnGrants />
 						<ApiTokenInfo />
 					</FlexDiv>
 				)}

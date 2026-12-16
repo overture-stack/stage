@@ -47,7 +47,6 @@ const nextConfig = withPlugins([withTranspileModules], {
 		NEXT_PUBLIC_ARRANGER_API: process.env.NEXT_PUBLIC_ARRANGER_API_URL,
 		NEXT_PUBLIC_ARRANGER_CATALOGUES: process.env.NEXT_PUBLIC_ARRANGER_CATALOGUES,
 		NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS: process.env.NEXT_PUBLIC_ARRANGER_MANIFEST_COLUMNS,
-		NEXT_PUBLIC_AUTH_PROVIDER: process.env.NEXT_PUBLIC_AUTH_PROVIDER,
 		// using ASSET_PREFIX for the public runtime BASE_PATH because basePath in the top level config was not working
 		// with the dms reverse proxy setup
 		NEXT_PUBLIC_BASE_PATH: process.env.ASSET_PREFIX,
@@ -58,6 +57,8 @@ const nextConfig = withPlugins([withTranspileModules], {
 		NEXT_PUBLIC_LAB_NAME: process.env.NEXT_PUBLIC_LAB_NAME,
 		NEXT_PUBLIC_LOGO_FILENAME: process.env.NEXT_PUBLIC_LOGO_FILENAME,
 		NEXT_PUBLIC_UI_VERSION: process.env.npm_package_version,
+		// Whether access management is offered, set by the operator; the Management API's address stays on the server.
+		NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED: process.env.NEXT_PUBLIC_USHER_MANAGEMENT_ENABLED,
 	},
 	assetPrefix: process.env.ASSET_PREFIX || '',
 	optimizeFonts: false,

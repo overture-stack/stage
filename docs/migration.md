@@ -6,14 +6,14 @@ These changes apply to deployments that sign in, through EGO or Keycloak. Deploy
 
 ### EGO sign-in is removed {#ego-removed}
 
-**What changed:** Keycloak is the only sign-in Stage offers. `NEXT_PUBLIC_AUTH_PROVIDER` takes `keycloak`, or is left unset for a deployment without sign-in, and Stage refuses to start with any other value. These variables are no longer read: `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY`, `NEXT_PUBLIC_SSO_PROVIDERS` and `ACCESSTOKEN_ENCRYPTION_SECRET`. A session someone held through EGO before the upgrade ends, and they are asked to sign in again.
+**What changed:** Keycloak is the only sign-in Stage offers, and Stage's Keycloak settings turn it on, as [Configuration](./deployment.md#configuration) describes. These variables are no longer read: `NEXT_PUBLIC_EGO_API_ROOT`, `NEXT_PUBLIC_EGO_CLIENT_ID`, `EGO_PUBLIC_KEY` and `NEXT_PUBLIC_SSO_PROVIDERS`. A session someone held through EGO before the upgrade ends, and they are asked to sign in again.
 
-**How to tell you are affected:** your deployment sets `NEXT_PUBLIC_AUTH_PROVIDER=ego`, or sets the EGO variables above without `NEXT_PUBLIC_AUTH_PROVIDER`, as releases before it existed did. With `ego` set, Stage stops at startup with an error beginning "Stage cannot start: NEXT_PUBLIC_AUTH_PROVIDER must be keycloak or unset".
+**How to tell you are affected:** your deployment sets the EGO variables above. At startup Stage logs a `config.variable_unread` warning for each one still set, reading "is no longer read and has no effect: remove it", and keeps starting. Without the Keycloak settings, it starts with sign-in off, so nobody can sign in.
 
 **What to do:** switch the deployment to Keycloak before taking this release:
 
 1. In your Keycloak realm, create a confidential OpenID Connect client for Stage with the standard flow, a redirect URI of `<your Stage address>/api/auth/callback/keycloak`, and an audience mapper naming each service Stage calls with the person's token, such as Arranger.
-2. Set `NEXT_PUBLIC_AUTH_PROVIDER=keycloak`, `NEXT_PUBLIC_KEYCLOAK_HOST`, `NEXT_PUBLIC_KEYCLOAK_REALM` and `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`.
+2. Set `NEXT_PUBLIC_KEYCLOAK_HOST`, `NEXT_PUBLIC_KEYCLOAK_REALM` and `NEXT_PUBLIC_KEYCLOAK_CLIENT_ID`.
 3. Supply `KEYCLOAK_CLIENT_SECRET` and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters, as [Keycloak sign-in requires its secrets](#keycloak-secrets) describes.
 4. Set `NEXTAUTH_URL` so its origin is the one people open Stage at, as [NEXTAUTH_URL's origin must be the one people use](#public-origin) describes.
 5. Remove the EGO variables listed above.
@@ -22,7 +22,7 @@ People sign in with their Keycloak accounts afterwards. API tokens issued throug
 
 ### Keycloak sign-in requires its secrets {#keycloak-secrets}
 
-**What changed:** with Keycloak sign-in, Stage refuses to start unless `KEYCLOAK_CLIENT_SECRET` is set and `SESSION_ENCRYPTION_SECRET` is set to at least 32 characters. Neither has a built-in default.
+**What changed:** with sign-in on, Stage refuses to start unless `KEYCLOAK_CLIENT_SECRET` and a `SESSION_ENCRYPTION_SECRET` of at least 32 characters are set, as [Configuration](./deployment.md#configuration) lists. Neither has a built-in default.
 
 **How to tell you are affected:** Stage stops at startup with an error beginning "Stage cannot start with Keycloak sign-in", naming each missing or short secret.
 

@@ -6,21 +6,33 @@
 Stage is the first integration target for Usher (Overture's access authorization service), proven in
 overture-dev before the work carries to iMicroSeq's portal-ui. Keycloak sign-in, server-side renewal
 and sign-out are built, and so is searching as the signed-in person, apart from the explorer steps
-still open below. The order of what remains follows the iMicroSeq epics: login and logout (#182)
-first, then study management (#225).
+still open below. The order of what remains follows the iMicroSeq epics: login and logout
+(imicroseq/roadmap#182) first, then study management (imicroseq/roadmap#225).
 
 - **Move the demo.overture.bio portals to Keycloak.** Stage no longer offers EGO sign-in, and the
   production `stage` and `stage-iobio` deployments in `overture/infra` still sign in through EGO, on
   pinned images. Each needs a Keycloak client, its secrets and a `NEXTAUTH_URL` before it takes a
   Stage release without EGO, as `docs/migration.md` lists. Usher consumes the subject Keycloak
   provides, so a stable `sub` is what these portals need from the switch.
-- **Rework the user profile to read from Usher.** The profile must show a person their own access.
-  Today's equivalent in the sibling portal derives that from JWT scope claims parsed in the browser,
-  which Usher's design rules out: permissions arrive as a JWE the browser must never decrypt, so the
-  read goes through a server-side Bridge. Stage has the server side to host one.
+- **Show a person their own access from Usher.** Built: the profile lists the person's accepted
+  grants, with those waiting for their answer above them, from Usher's Management API through the
+  protected proxy. Still open: the permissions enforced by data services arrive in a JWE never
+  decrypted by the browser, so showing those, rather than the grants on record, goes through a
+  server-side Bridge, which the shared session package can host.
 - **Add an access-management surface, consumed rather than built.** Usher ships this as a reusable
   UI package and Stage takes it as a dependency. Stage's requirements of that package, the reference
   implementation it is modelled on, and what is settled versus open: `.dev/docs/usher/access-management-ui.md`.
+- **Supply the management screens' labels from configuration.** Stage passes the management UI no
+  vocabulary, so its screens say "resource", where portal-ui's study management, which they are to
+  replace, says "Study" and "Data Submitters". The labels come from configuration rather than code,
+  since deployments name their data differently. How the host supplies them is still open in
+  `.dev/docs/usher/access-management-ui.md`.
+- **Offer the submitter role.** `MANAGEMENT_ROLES` in `components/pages/manage/index.tsx` offers owner
+  and viewer. portal-ui's submitters map onto Usher's built-in `submitter` role, grantable by a platform
+  administrator on any resource, as portal-ui's curators add submitters to any study. A
+  submitter grant names a record category, or takes the instance's default when it names none, so its
+  role option is marked as taking categories, or the package's prompt to choose one points at a choice
+  not shown by the form. It gives write access only where the submission service checks it.
 - **Search as the signed-in person.** Built: the explorer sends a signed-in person's Arranger calls
   with their access token, so an ushered Arranger answers with what they may reach. Still open: the
   session check before a download, which waits for an Arranger release carrying the Safari download
@@ -33,6 +45,10 @@ first, then study management (#225).
   cleared once the form is shown again or abandoned, and never in a URL, `callbackUrl` or the
   authorize `state`: those reach Keycloak, proxy and server logs and browser history, and the form
   can hold email addresses. Waits for the confirmation level in Keycloak.
+- **Adopt the shared session package.** Stage's session layer becomes a package also installed by the
+  iMicroSeq portal, built in Usher's repository, with Stage as the source on its current internals and as
+  its reviewer. Stage then replaces its own session code with the package. The package's shared
+  server-side store for sessions and renewals is what lets Stage run more than one copy.
 - **A fifth piece the developer expects to surface later**, not yet named.
 
 The API-token surface on `/user` lists and revokes existing Keycloak API keys and issues none:
