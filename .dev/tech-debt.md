@@ -106,3 +106,11 @@ context: `react-tippy` 1.4.0 has had no release since 2020 and still runs on `po
 fix: move management sign-in to `openid-client` 6, or whatever OpenID Connect client the replacement stack uses, when Stage leaves next-auth 4.
 standalone: no
 context: management sign-in uses `openid-client` directly, pinned to 5.5.0 because next-auth 4 resolves that version. The 5.x line has had no release since 5.7.1 in November 2024, while the project releases 6.x, which is ESM-only with a different API. The repository is active, so this is an unsupported major rather than an abandoned dependency.
+
+### The public Arranger proxy must answer a failure with a fixed body
+fix: in `pages/api/[...proxy].ts`, answer an upstream failure with a fixed JSON body naming its code, as the protected proxy's `failProxyResponse` does, and keep the detail on the server as a structured event like `logProxyEvent`'s. Test: a failing upstream yields exactly that body, and the detail appears only in the server log.
+standalone: yes
+
+### Both proxies must time out their upstream requests
+fix: give the `proxy.web` calls in `pages/api/[...proxy].ts` and `pages/api/protected/[...proxy].ts` an upstream timeout of 10 seconds, the limit of Keycloak's token calls (`KEYCLOAK_REQUEST_TIMEOUT_MS`), and answer 504 with a fixed body naming its code when it expires. The session package adopts the same rule for the routes it takes over, so the protected proxy's half arrives with Stage's move onto it if that comes first. Test: an upstream that never answers yields that 504 once the limit passes.
+standalone: yes
